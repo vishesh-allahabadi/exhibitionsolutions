@@ -1,0 +1,10 @@
+node_modules
+.next
+.vercel
+.env
+.env.local
+.env.*.local
+coverage
+.DS_Store
+prisma/dev.db
+*.log

@@ -1,0 +1,279 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EventStatus {
+  DRAFT
+  LIVE
+  COMPLETED
+  ARCHIVED
+}
+
+enum BoothStatus {
+  SUBMITTED
+  PENDING_APPROVAL
+  APPROVED
+  QR_GENERATED
+  SENT
+  REJECTED
+  EXPIRED
+}
+
+enum VisitorSource {
+  FORM
+  UPLOAD
+}
+
+enum ScanType {
+  BOOTH_QR
+  BADGE_QR
+}
+
+enum LeadSourceMethod {
+  VISITOR_SHARED
+  BOOTH_BADGE_SCAN
+}
+
+enum VisitorActionType {
+  BOOTH_PAGE_VIEW
+  SHARE_DETAILS_CLICKED
+  CATALOG_OPENED
+  WHATSAPP_CLICKED
+  EMAIL_CLICKED
+  WEBSITE_CLICKED
+  BADGE_SCANNED
+  LEAD_SAVED
+}
+
+enum EmailStatus {
+  QUEUED
+  SENT
+  FAILED
+  SKIPPED
+}
+
+enum SheetSyncStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  SKIPPED
+}
+
+model Organiser {
+  id            String   @id @default(cuid())
+  companyName   String
+  contactPerson String
+  email         String   @unique
+  phone         String?
+  passwordHash  String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  events        Event[]
+}
+
+model Event {
+  id                       String      @id @default(cuid())
+  organiserId              String
+  name                     String
+  slug                     String      @unique
+  venue                    String
+  city                     String
+  startDate                DateTime
+  endDate                  DateTime
+  organiserLogoUrl         String?
+  eventLogoUrl             String?
+  bannerImageUrl           String?
+  brandColor               String      @default("#111827")
+  contactEmail             String?
+  contactPhone             String?
+  consentText              String      @db.Text
+  status                   EventStatus @default(DRAFT)
+  organiserAccessExpiresAt DateTime?
+  visitorFormEnabled       Boolean     @default(true)
+  exhibitorFormEnabled     Boolean     @default(true)
+  createdAt                DateTime    @default(now())
+  updatedAt                DateTime    @updatedAt
+
+  organiser Organiser @relation(fields: [organiserId], references: [id], onDelete: Cascade)
+  booths    Booth[]
+  visitors  Visitor[]
+  scans     Scan[]
+  leads     Lead[]
+  actions   VisitorAction[]
+
+  @@index([organiserId])
+}
+
+model Booth {
+  id                       String      @id @default(cuid())
+  eventId                  String
+  boothNumber              String?
+  companyName              String
+  contactPerson            String
+  email                    String
+  phone                    String?
+  category                 String
+  hall                     String?
+  zone                     String?
+  catalogUrl               String?
+  website                  String?
+  logoUrl                  String?
+  profileDescription       String?     @db.Text
+  boothQrToken             String      @unique
+  magicAccessToken         String      @unique
+  sheetUrl                 String?
+  sheetId                  String?
+  paymentStatus            String      @default("not_required")
+  status                   BoothStatus @default(PENDING_APPROVAL)
+  dashboardAccessExpiresAt DateTime?
+  createdAt                DateTime    @default(now())
+  updatedAt                DateTime    @updatedAt
+
+  event   Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  scans   Scan[]
+  leads   Lead[]
+  actions VisitorAction[]
+
+  @@unique([eventId, boothNumber])
+  @@index([eventId])
+  @@index([category])
+}
+
+model Visitor {
+  id               String        @id @default(cuid())
+  eventId          String
+  name             String
+  phone            String
+  email            String
+  company          String
+  designation      String
+  city             String
+  interestCategory String
+  consentAccepted  Boolean       @default(false)
+  badgeToken       String        @unique
+  source           VisitorSource @default(FORM)
+  registeredAt     DateTime      @default(now())
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  event    Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  sessions VisitorSession[]
+  scans    Scan[]
+  leads    Lead[]
+  actions  VisitorAction[]
+
+  @@unique([eventId, phone])
+  @@index([eventId])
+  @@index([email])
+}
+
+model VisitorSession {
+  id               String   @id @default(cuid())
+  visitorId        String
+  eventId          String
+  sessionTokenHash String   @unique
+  deviceHint       String?
+  expiresAt        DateTime
+  createdAt        DateTime @default(now())
+
+  visitor Visitor @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+
+  @@index([visitorId])
+  @@index([eventId])
+}
+
+model Scan {
+  id           String   @id @default(cuid())
+  eventId      String
+  boothId      String?
+  visitorId    String?
+  scanType     ScanType
+  deviceType   String?
+  browser      String?
+  sourceIpHash String?
+  createdAt    DateTime @default(now())
+
+  event   Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  booth   Booth?   @relation(fields: [boothId], references: [id], onDelete: SetNull)
+  visitor Visitor? @relation(fields: [visitorId], references: [id], onDelete: SetNull)
+
+  @@index([eventId, createdAt])
+  @@index([boothId])
+  @@index([visitorId])
+}
+
+model Lead {
+  id                String           @id @default(cuid())
+  eventId           String
+  boothId           String
+  visitorId         String
+  sourceMethod      LeadSourceMethod
+  visitorNote       String?          @db.Text
+  boothOwnerNote    String?          @db.Text
+  lastInteractionAt DateTime         @default(now())
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  event   Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  booth   Booth   @relation(fields: [boothId], references: [id], onDelete: Cascade)
+  visitor Visitor @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+
+  @@unique([boothId, visitorId])
+  @@index([eventId])
+  @@index([boothId])
+  @@index([visitorId])
+}
+
+model VisitorAction {
+  id         String            @id @default(cuid())
+  eventId    String
+  boothId    String?
+  visitorId  String?
+  actionType VisitorActionType
+  metadata   Json?
+  createdAt  DateTime          @default(now())
+
+  event   Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  booth   Booth?   @relation(fields: [boothId], references: [id], onDelete: SetNull)
+  visitor Visitor? @relation(fields: [visitorId], references: [id], onDelete: SetNull)
+
+  @@index([eventId, createdAt])
+  @@index([boothId])
+}
+
+model EmailLog {
+  id          String      @id @default(cuid())
+  to          String
+  subject     String
+  status      EmailStatus @default(QUEUED)
+  providerId  String?
+  error       String?     @db.Text
+  metadata    Json?
+  createdAt   DateTime    @default(now())
+}
+
+model SheetSyncLog {
+  id        String          @id @default(cuid())
+  boothId   String?
+  leadId    String?
+  status    SheetSyncStatus @default(PENDING)
+  error     String?         @db.Text
+  createdAt DateTime        @default(now())
+}
+
+model ExportJob {
+  id          String   @id @default(cuid())
+  eventId     String
+  boothId     String?
+  type        String
+  status      String   @default("pending")
+  fileUrl     String?
+  error       String?  @db.Text
+  createdAt   DateTime @default(now())
+  completedAt DateTime?
+}
