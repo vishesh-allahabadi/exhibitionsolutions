@@ -2,7 +2,7 @@
 
 Domain target: `https://exhibitionsolutions.bigdoor.ai`
 
-Phase 1 build for an organiser-led expo registration, QR badge, booth QR, and lead exchange system.
+Production-candidate build for an organiser-led expo registration, QR badge, booth QR, and lead exchange system.
 
 ## Phase 1 includes
 
@@ -20,7 +20,7 @@ Phase 1 build for an organiser-led expo registration, QR badge, booth QR, and le
 - Booth-owner-initiated badge scanning
 - Magic-link booth dashboard
 - Private booth lead table
-- Google Sheet sync adapter
+- Google Sheets provisioning and lead sync through a service account
 - Resend email adapter
 - Organiser analytics/counts only, not private visitor lead details
 - Access expiry fields for booth owners and organisers
@@ -49,6 +49,25 @@ npm run dev
 5. Configure Google service account access for Sheets/Drive.
 6. Configure Cloudflare Turnstile site and secret keys.
 7. Configure Resend sender domain.
+8. Confirm `/api/health` returns `{"status":"ready"}`.
+
+External side effects are disabled by default. Set `ENABLE_EMAILS=true` and
+`ENABLE_GOOGLE_SHEETS=true` only after their credentials and destinations are
+verified.
+
+## Controlled pilot
+
+The pilot scripts create and verify a repeatable internal event dataset:
+
+```bash
+npm run pilot:seed
+npm run pilot:verify
+```
+
+Use a dedicated pilot database and follow [PILOT_RUNBOOK.md](./PILOT_RUNBOOK.md).
+The seed resets only the event matching `PILOT_EVENT_SLUG` (default:
+`bigdoor-controlled-pilot-2026`). In production,
+`PILOT_ORGANISER_PASSWORD` is required.
 
 ## Important routes
 

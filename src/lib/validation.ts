@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+const httpUrl = z.string().url().refine((value) => /^https?:\/\//i.test(value), 'Use an http(s) URL');
+
 export const organiserSignupSchema = z.object({
   companyName: z.string().min(2),
   contactPerson: z.string().min(2),
@@ -14,12 +16,21 @@ export const eventSchema = z.object({
   city: z.string().min(2),
   startDate: z.string().min(4),
   endDate: z.string().min(4),
-  organiserLogoUrl: z.string().url().optional().or(z.literal('')),
-  eventLogoUrl: z.string().url().optional().or(z.literal('')),
+  organiserLogoUrl: httpUrl.optional().or(z.literal('')),
+  eventLogoUrl: httpUrl.optional().or(z.literal('')),
   brandColor: z.string().optional(),
   contactEmail: z.string().email().optional().or(z.literal('')),
   contactPhone: z.string().optional(),
   consentText: z.string().min(20)
+}).refine((data) => new Date(data.endDate) >= new Date(data.startDate), {
+  message: 'End date must be on or after the start date',
+  path: ['endDate']
+});
+
+export const eventSettingsSchema = z.object({
+  status: z.enum(['DRAFT', 'LIVE', 'COMPLETED', 'ARCHIVED']),
+  visitorFormEnabled: z.boolean(),
+  exhibitorFormEnabled: z.boolean()
 });
 
 export const visitorSchema = z.object({
@@ -46,8 +57,8 @@ export const exhibitorSchema = z.object({
   category: z.string().min(2),
   hall: z.string().optional(),
   zone: z.string().optional(),
-  catalogUrl: z.string().url().optional().or(z.literal('')),
-  website: z.string().url().optional().or(z.literal('')),
+  catalogUrl: httpUrl.optional().or(z.literal('')),
+  website: httpUrl.optional().or(z.literal('')),
   profileDescription: z.string().optional(),
-  logoUrl: z.string().url().optional().or(z.literal(''))
+  logoUrl: httpUrl.optional().or(z.literal(''))
 });

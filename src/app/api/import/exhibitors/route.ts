@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
-import * as XLSX from 'xlsx';
 import { currentOrganiser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { randomToken } from '@/lib/tokens';
+import { organiserCanAccessEvent } from '@/lib/access';
+import { readImportRows } from '@/lib/workbooks';
 
 function val(row: Record<string, unknown>, keys: string[]) {
   for (const key of keys) {
@@ -21,10 +22,16 @@ export async function POST(request: Request) {
   if (!(file instanceof File)) return NextResponse.json({ error: 'Excel file is required' }, { status: 400 });
 
   const event = await prisma.event.findUnique({ where: { id: eventId } });
-  if (!event || event.organiserId !== organiser.id) return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+  if (!event || !organiserCanAccessEvent(event, organiser.id)) {
+    return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+  }
 
-  const workbook = XLSX.read(await file.arrayBuffer());
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(workbook.Sheets[workbook.SheetNames[0]]);
+  let rows: Record<string, unknown>[];
+  try {
+    rows = await readImportRows(file);
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Could not read import file' }, { status: 400 });
+  }
   let imported = 0;
   const errors: string[] = [];
 

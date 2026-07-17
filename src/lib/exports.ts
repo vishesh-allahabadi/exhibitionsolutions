@@ -1,5 +1,6 @@
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 import { prisma } from './prisma';
+import { workbookBuffer } from './workbooks';
 
 export async function buildBoothLeadWorkbook(boothId: string) {
   const booth = await prisma.booth.findUnique({
@@ -23,9 +24,25 @@ export async function buildBoothLeadWorkbook(boothId: string) {
     'Booth Note': lead.boothOwnerNote || ''
   }));
 
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(rows), 'Leads');
-  return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('Leads', { views: [{ state: 'frozen', ySplit: 1 }] });
+  sheet.columns = Object.keys(rows[0] || {
+    'Lead Created At': '',
+    'Last Interaction At': '',
+    'Visitor Name': '',
+    Phone: '',
+    Email: '',
+    Company: '',
+    Designation: '',
+    City: '',
+    Interest: '',
+    Source: '',
+    'Visitor Note': '',
+    'Booth Note': ''
+  }).map((header) => ({ header, key: header, width: 22 }));
+  sheet.addRows(rows);
+  sheet.getRow(1).font = { bold: true };
+  return workbookBuffer(workbook);
 }
 
 export async function buildOrganiserAnalyticsWorkbook(eventId: string) {
@@ -40,8 +57,35 @@ export async function buildOrganiserAnalyticsWorkbook(eventId: string) {
   });
   if (!event) throw new Error('Event not found');
 
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet([{ Event: event.name, Visitors: event.visitors.length, Booths: event.booths.length, Scans: event.scans.length, Leads: event.leads.length }]), 'Summary');
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(event.booths.map((booth) => ({ Booth: booth.boothNumber || '', Company: booth.companyName, Category: booth.category, Zone: booth.zone || '', Scans: booth._count.scans, Leads: booth._count.leads }))), 'Booth Counts');
-  return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+  const workbook = new ExcelJS.Workbook();
+  const summary = workbook.addWorksheet('Summary');
+  summary.columns = [
+    { header: 'Event', key: 'Event', width: 40 },
+    { header: 'Visitors', key: 'Visitors', width: 14 },
+    { header: 'Booths', key: 'Booths', width: 14 },
+    { header: 'Scans', key: 'Scans', width: 14 },
+    { header: 'Leads', key: 'Leads', width: 14 }
+  ];
+  summary.addRow({ Event: event.name, Visitors: event.visitors.length, Booths: event.booths.length, Scans: event.scans.length, Leads: event.leads.length });
+  summary.getRow(1).font = { bold: true };
+
+  const boothCounts = workbook.addWorksheet('Booth Counts', { views: [{ state: 'frozen', ySplit: 1 }] });
+  boothCounts.columns = [
+    { header: 'Booth', key: 'Booth', width: 14 },
+    { header: 'Company', key: 'Company', width: 32 },
+    { header: 'Category', key: 'Category', width: 24 },
+    { header: 'Zone', key: 'Zone', width: 18 },
+    { header: 'Scans', key: 'Scans', width: 14 },
+    { header: 'Leads', key: 'Leads', width: 14 }
+  ];
+  boothCounts.addRows(event.booths.map((booth) => ({
+    Booth: booth.boothNumber || '',
+    Company: booth.companyName,
+    Category: booth.category,
+    Zone: booth.zone || '',
+    Scans: booth._count.scans,
+    Leads: booth._count.leads
+  })));
+  boothCounts.getRow(1).font = { bold: true };
+  return workbookBuffer(workbook);
 }

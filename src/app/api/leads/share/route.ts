@@ -3,6 +3,7 @@ import { currentVisitorForEvent } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { createOrUpdateLead } from '@/lib/leads';
 import { safeString } from '@/lib/strings';
+import { boothIsPublic } from '@/lib/access';
 
 export async function POST(request: Request) {
   const form = await request.formData();
@@ -13,7 +14,7 @@ export async function POST(request: Request) {
   if (!visitor) return NextResponse.redirect(new URL(`/e/${eventSlug}/visitor-register?next=booth`, request.url), { status: 303 });
 
   const booth = await prisma.booth.findUnique({ where: { id: boothId }, include: { event: true } });
-  if (!booth || booth.event.slug !== eventSlug || booth.eventId !== visitor.eventId) {
+  if (!booth || !boothIsPublic(booth) || booth.event.slug !== eventSlug || booth.eventId !== visitor.eventId) {
     return NextResponse.json({ error: 'Invalid booth or visitor event' }, { status: 400 });
   }
 

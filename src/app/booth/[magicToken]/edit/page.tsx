@@ -4,13 +4,14 @@ import { Card, CardHeader } from '@/components/Card';
 import { Field, TextArea } from '@/components/Form';
 import { Button } from '@/components/Button';
 import { prisma } from '@/lib/prisma';
+import { boothDashboardIsActive } from '@/lib/access';
 
 export default async function BoothEditPage({ params }: { params: Promise<{ magicToken: string }> }) {
   const { magicToken } = await params;
   const booth = await prisma.booth.findUnique({ where: { magicAccessToken: magicToken }, include: { event: true } });
-  if (!booth) notFound();
+  if (!booth || !boothDashboardIsActive(booth)) notFound();
   return (
-    <DashboardShell title="Edit booth profile" subtitle={`${booth.companyName} · ${booth.event.name}`}>
+    <DashboardShell title="Edit booth profile" subtitle={`${booth.companyName} · ${booth.event.name}`} organiserNav={false}>
       <Card>
         <CardHeader eyebrow="Booth profile" title="Update catalog and contact details" description="These details appear on the public booth QR page." />
         <form action={`/api/booth/${magicToken}/edit`} method="post" className="grid gap-4 sm:grid-cols-2">

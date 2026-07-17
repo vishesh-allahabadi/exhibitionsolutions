@@ -8,6 +8,8 @@ export async function approveBooth(boothId: string) {
   const booth = await prisma.booth.findUnique({ where: { id: boothId }, include: { event: true } });
   if (!booth) throw new Error('Booth not found');
 
+  await provisionBoothSheet(boothId);
+
   const updated = await prisma.booth.update({
     where: { id: boothId },
     data: {
@@ -15,8 +17,6 @@ export async function approveBooth(boothId: string) {
       dashboardAccessExpiresAt: addDays(booth.event.endDate, 30)
     }
   });
-
-  await provisionBoothSheet(boothId);
 
   await sendEmail({
     to: booth.email,

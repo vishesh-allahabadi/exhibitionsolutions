@@ -55,5 +55,37 @@ export function BadgeScanner({ magicToken }: { magicToken: string }) {
     setState('saved');
   }
 
-  return <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-soft"><div className="aspect-[3/4] overflow-hidden rounded-3xl bg-slate-950"><video ref={videoRef} className="h-full w-full object-cover" muted playsInline /></div>{state === 'idle' ? <button onClick={() => setState('scanning')} className="min-h-12 w-full rounded-2xl bg-slate-950 px-5 py-3 font-semibold text-white">Start camera scanner</button> : null}{state === 'scanning' ? <p className="text-sm text-slate-600">Point the camera at the visitor badge QR.</p> : null}{state === 'found' ? <div className="space-y-3"><p className="break-all text-sm text-slate-600">Badge detected: {token}</p><textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional booth note" className="w-full rounded-2xl border border-slate-200 p-3" /><button onClick={saveLead} className="min-h-12 w-full rounded-2xl bg-slate-950 px-5 py-3 font-semibold text-white">Save Lead</button></div> : null}{state === 'saving' ? <p className="text-sm text-slate-600">Saving lead...</p> : null}{message ? <p className="rounded-2xl bg-slate-100 p-3 text-sm text-slate-700">{message}</p> : null}{state === 'saved' || state === 'error' ? <button onClick={() => { setToken(''); setNote(''); setMessage(''); setState('scanning'); }} className="min-h-12 w-full rounded-2xl border border-slate-200 px-5 py-3 font-semibold text-slate-900">Scan another badge</button> : null}</div>;
+  return (
+    <div className="space-y-4 rounded-[1.75rem] border border-slate-200/80 bg-white p-4 shadow-soft">
+      <div className="aspect-[3/4] overflow-hidden rounded-[1.4rem] bg-slate-950">
+        <video ref={videoRef} className="h-full w-full object-cover" muted playsInline />
+      </div>
+
+      {state === 'idle' ? (
+        <button type="button" onClick={() => setState('scanning')} className="min-h-12 w-full rounded-full bg-[#0a63ff] px-5 py-3 font-semibold text-white shadow-[0_12px_30px_rgba(10,99,255,0.24)] transition hover:bg-[#074fd0]">
+          Start camera scanner
+        </button>
+      ) : null}
+
+      {state === 'scanning' ? <p className="text-sm text-slate-600">Point the camera at the visitor badge QR.</p> : null}
+
+      {state === 'found' ? (
+        <div className="space-y-3">
+          <p className="break-all rounded-2xl bg-slate-50 p-3 text-sm text-slate-600">Badge detected: {token}</p>
+          <textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="Optional booth note" className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 outline-none transition placeholder:text-slate-400 focus:border-[#0a63ff] focus:ring-4 focus:ring-blue-100" />
+          <button type="button" onClick={saveLead} className="min-h-12 w-full rounded-full bg-[#0a63ff] px-5 py-3 font-semibold text-white shadow-[0_12px_30px_rgba(10,99,255,0.24)] transition hover:bg-[#074fd0]">
+            Save lead
+          </button>
+        </div>
+      ) : null}
+
+      {state === 'saving' ? <p className="text-sm text-slate-600">Saving lead...</p> : null}
+      {message ? <p className="rounded-2xl bg-slate-100 p-3 text-sm text-slate-700">{message}</p> : null}
+      {state === 'saved' || state === 'error' ? (
+        <button type="button" onClick={() => { setToken(''); setNote(''); setMessage(''); setState('scanning'); }} className="min-h-12 w-full rounded-full border border-slate-200 bg-white px-5 py-3 font-semibold text-slate-900 transition hover:bg-slate-50">
+          Scan another badge
+        </button>
+      ) : null}
+    </div>
+  );
 }

@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { exhibitorSchema } from '@/lib/validation';
 import { verifyTurnstile } from '@/lib/captcha';
 import { randomToken } from '@/lib/tokens';
+import { eventAcceptsExhibitors } from '@/lib/access';
 
 export async function POST(request: Request) {
   const form = await request.formData();
@@ -12,9 +13,14 @@ export async function POST(request: Request) {
   const parsed = exhibitorSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 
+  const event = await prisma.event.findUnique({ where: { id: parsed.data.eventId } });
+  if (!event || event.slug !== parsed.data.eventSlug || !eventAcceptsExhibitors(event)) {
+    return NextResponse.json({ error: 'Exhibitor registration is not available for this event' }, { status: 404 });
+  }
+
   await prisma.booth.create({
     data: {
-      eventId: parsed.data.eventId,
+      eventId: event.id,
       boothNumber: parsed.data.boothNumber || null,
       companyName: parsed.data.companyName,
       contactPerson: parsed.data.contactPerson,
@@ -33,5 +39,5 @@ export async function POST(request: Request) {
     }
   });
 
-  return NextResponse.redirect(new URL(`/e/${parsed.data.eventSlug}/exhibitor-register?submitted=1`, request.url), { status: 303 });
+  return NextResponse.redirect(new URL(`/e/${event.slug}/exhibitor-register?submitted=1`, request.url), { status: 303 });
 }

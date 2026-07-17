@@ -8,7 +8,7 @@ export default function OrganiserSignupPage() {
     <MarketingShell>
       <section className="mx-auto max-w-xl px-4 py-8 sm:px-6">
         <Card>
-          <CardHeader eyebrow="Organiser account" title="Create your event workspace" description="This creates your organiser account. Event-specific visitor and booth owner forms are generated after event setup." />
+          <CardHeader eyebrow="Organiser account" title="Create your event workspace" description="Create an organiser account to set up event registration, exhibitor onboarding, QR workflows, analytics, and exports." />
           <form action="/api/auth/organiser-signup" method="post" className="space-y-4">
             <Field label="Organiser company" name="companyName" required placeholder="ABC Expo Pvt Ltd" />
             <Field label="Contact person" name="contactPerson" required placeholder="Your name" />

@@ -4,6 +4,7 @@ import { visitorSchema } from '@/lib/validation';
 import { createVisitorSession } from '@/lib/auth';
 import { randomToken } from '@/lib/tokens';
 import { verifyTurnstile } from '@/lib/captcha';
+import { eventAcceptsVisitors } from '@/lib/access';
 
 export async function POST(request: Request) {
   const form = await request.formData();
@@ -12,6 +13,11 @@ export async function POST(request: Request) {
 
   const parsed = visitorSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+
+  const event = await prisma.event.findUnique({ where: { id: parsed.data.eventId } });
+  if (!event || event.slug !== parsed.data.eventSlug || !eventAcceptsVisitors(event)) {
+    return NextResponse.json({ error: 'Visitor registration is not available for this event' }, { status: 404 });
+  }
 
   const visitor = await prisma.visitor.upsert({
     where: { eventId_phone: { eventId: parsed.data.eventId, phone: parsed.data.phone } },
@@ -38,6 +44,6 @@ export async function POST(request: Request) {
     }
   });
 
-  await createVisitorSession(visitor.id, parsed.data.eventId, parsed.data.eventSlug);
+  await createVisitorSession(visitor.id, event.id, event.slug);
   return NextResponse.redirect(new URL(`/v/${visitor.badgeToken}`, request.url), { status: 303 });
 }

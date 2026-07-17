@@ -7,13 +7,14 @@ import { currentOrganiser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { absoluteUrl } from '@/lib/qr';
 import { eventAnalytics, engagementScore } from '@/lib/analytics';
+import { organiserCanAccessEvent } from '@/lib/access';
 
 export default async function EventOverviewPage({ params }: { params: Promise<{ eventId: string }> }) {
   const organiser = await currentOrganiser();
   if (!organiser) redirect('/organiser/login');
   const { eventId } = await params;
   const event = await prisma.event.findUnique({ where: { id: eventId } });
-  if (!event || event.organiserId !== organiser.id) notFound();
+  if (!event || !organiserCanAccessEvent(event, organiser.id)) notFound();
   const analytics = await eventAnalytics(event.id);
   const pendingBooths = await prisma.booth.findMany({ where: { eventId: event.id, status: 'PENDING_APPROVAL' }, orderBy: { createdAt: 'desc' } });
 
@@ -55,6 +56,27 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
       </div>
       <div className="mt-6">
         <Card>
+          <CardHeader eyebrow="Event controls" title="Pilot status and registration access" description="Set the event live before the pilot, and close each registration form independently when intake ends." />
+          <form action={`/api/events/${event.id}/settings`} method="post" className="grid gap-4 sm:grid-cols-[minmax(180px,260px)_1fr_auto] sm:items-end">
+            <label className="block text-sm font-semibold text-slate-800">
+              Status
+              <select name="status" defaultValue={event.status} className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3">
+                <option value="DRAFT">Draft</option>
+                <option value="LIVE">Live</option>
+                <option value="COMPLETED">Completed</option>
+                <option value="ARCHIVED">Archived</option>
+              </select>
+            </label>
+            <div className="flex flex-wrap gap-5 pb-2 text-sm font-semibold text-slate-700">
+              <label className="flex items-center gap-2"><input type="checkbox" name="visitorFormEnabled" defaultChecked={event.visitorFormEnabled} className="h-5 w-5" /> Visitor form</label>
+              <label className="flex items-center gap-2"><input type="checkbox" name="exhibitorFormEnabled" defaultChecked={event.exhibitorFormEnabled} className="h-5 w-5" /> Exhibitor form</label>
+            </div>
+            <Button>Save controls</Button>
+          </form>
+        </Card>
+      </div>
+      <div className="mt-6">
+        <Card>
           <CardHeader eyebrow="Approval queue" title="Pending exhibitor registrations" description="Approve real exhibitors before booth QR, dashboard, and sheet provisioning." />
           {pendingBooths.length ? <DataTable headers={['Company', 'Contact', 'Category', 'Booth', 'Approve']} rows={pendingBooths.map((booth) => [
             booth.companyName,
@@ -62,7 +84,7 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
             booth.category,
             booth.boothNumber || 'Unassigned',
             <form key="f" action={`/api/booths/${booth.id}/approve`} method="post"><Button>Approve</Button></form>
-          ])} /> : <p className="text-sm text-slate-600">No pending booths. A rare moment of peace.</p>}
+          ])} /> : <p className="text-sm text-slate-600">No pending booth approvals right now.</p>}
         </Card>
       </div>
     </DashboardShell>

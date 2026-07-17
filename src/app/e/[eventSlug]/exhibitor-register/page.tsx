@@ -4,18 +4,19 @@ import { Card, CardHeader } from '@/components/Card';
 import { Field, TextArea, Captcha } from '@/components/Form';
 import { Button } from '@/components/Button';
 import { prisma } from '@/lib/prisma';
+import { eventAcceptsExhibitors } from '@/lib/access';
 
 export default async function ExhibitorRegisterPage({ params, searchParams }: { params: Promise<{ eventSlug: string }>; searchParams: Promise<{ submitted?: string }> }) {
   const { eventSlug } = await params;
   const query = await searchParams;
   const event = await prisma.event.findUnique({ where: { slug: eventSlug } });
-  if (!event || !event.exhibitorFormEnabled) notFound();
+  if (!event || !eventAcceptsExhibitors(event)) notFound();
 
   return (
     <PublicEventShell event={event}>
-      {query.submitted ? <div className="mb-4 rounded-3xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-900">Your exhibitor details were submitted. The organiser will approve your booth before QR/dashboard activation.</div> : null}
+      {query.submitted ? <div className="mb-4 rounded-3xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-900">Your exhibitor details were submitted. The organiser will review your booth before QR and dashboard access is activated.</div> : null}
       <Card>
-        <CardHeader eyebrow="Exhibitor registration" title="Submit booth details" description="Your QR and dashboard are generated after organiser approval. Suspicious internet creatures do not get automatic booth access." />
+        <CardHeader eyebrow="Exhibitor registration" title="Submit booth details" description="Your QR and dashboard are generated after organiser approval, so booth access stays controlled by the event team." />
         <form action="/api/exhibitors/register" method="post" className="grid gap-4 sm:grid-cols-2">
           <input type="hidden" name="eventId" value={event.id} />
           <input type="hidden" name="eventSlug" value={event.slug} />

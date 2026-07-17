@@ -1,7 +1,11 @@
 import { env } from './env';
 
 export async function verifyTurnstile(token: string | null, ip?: string | null) {
-  if (!env.turnstileSecret) return { ok: true, skipped: true };
+  if (!env.turnstileSecret) {
+    return env.isProduction
+      ? { ok: false, skipped: false, error: 'Captcha is not configured' }
+      : { ok: true, skipped: true };
+  }
   if (!token) return { ok: false, skipped: false, error: 'Captcha token missing' };
 
   const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {

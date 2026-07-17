@@ -4,11 +4,12 @@ import { Card, CardHeader } from '@/components/Card';
 import { Field, Captcha } from '@/components/Form';
 import { Button } from '@/components/Button';
 import { prisma } from '@/lib/prisma';
+import { eventAcceptsVisitors } from '@/lib/access';
 
 export default async function VisitorRegisterPage({ params }: { params: Promise<{ eventSlug: string }> }) {
   const { eventSlug } = await params;
   const event = await prisma.event.findUnique({ where: { slug: eventSlug } });
-  if (!event || !event.visitorFormEnabled) notFound();
+  if (!event || !eventAcceptsVisitors(event)) notFound();
 
   return (
     <PublicEventShell event={event}>

@@ -4,12 +4,13 @@ import { Card, CardHeader } from '@/components/Card';
 import { Button, ButtonLink } from '@/components/Button';
 import { currentVisitorForEvent } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { boothIsPublic } from '@/lib/access';
 
 export default async function BoothPublicPage({ params, searchParams }: { params: Promise<{ eventSlug: string; boothCode: string }>; searchParams: Promise<{ shared?: string }> }) {
   const { eventSlug, boothCode } = await params;
   const query = await searchParams;
   const booth = await prisma.booth.findUnique({ where: { boothQrToken: boothCode }, include: { event: true } });
-  if (!booth || booth.event.slug !== eventSlug) notFound();
+  if (!booth || !boothIsPublic(booth) || booth.event.slug !== eventSlug) notFound();
   const visitor = await currentVisitorForEvent(eventSlug);
   await prisma.scan.create({ data: { eventId: booth.eventId, boothId: booth.id, visitorId: visitor?.id, scanType: 'BOOTH_QR' } });
   await prisma.visitorAction.create({ data: { eventId: booth.eventId, boothId: booth.id, visitorId: visitor?.id, actionType: 'BOOTH_PAGE_VIEW' } });
