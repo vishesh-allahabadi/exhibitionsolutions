@@ -16,7 +16,8 @@
     "db:backfill-booth-tokens": "node scripts/backfill-booth-token-hashes.mjs",
     "db:studio": "prisma studio",
     "pilot:seed": "node scripts/pilot-seed.mjs",
-    "pilot:verify": "node scripts/pilot-verify.mjs"
+    "pilot:verify": "node scripts/pilot-verify.mjs",
+    "admin:promote": "node scripts/promote-admin.mjs"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
@@ -30,6 +31,7 @@
     "exceljs": "^4.4.0",
     "jose": "^5.9.6",
     "next": "^16.2.10",
+    "pdf-lib": "^1.17.1",
     "qrcode": "^1.5.4",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",

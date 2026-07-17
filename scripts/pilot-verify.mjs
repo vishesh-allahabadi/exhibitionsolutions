@@ -11,6 +11,9 @@ try {
       visitors: true,
       leads: true,
       scans: true,
+      checkIns: true,
+      staff: true,
+      entitlement: true,
       organiser: true
     }
   });
@@ -29,7 +32,11 @@ try {
     visitorVolumeReady: event.visitors.length >= 3,
     bothLeadMethodsCovered: new Set(event.leads.map((lead) => lead.sourceMethod)).size === 2,
     bothScanMethodsCovered: new Set(event.scans.map((scan) => scan.scanType)).size === 2,
-    organiserPrivacyBoundary: event.organiserId === event.organiser.id
+    organiserPrivacyBoundary: event.organiserId === event.organiser.id,
+    adminRoleReady: event.organiser.role === 'ADMIN',
+    pilotBillingWaived: event.entitlement?.status === 'WAIVED',
+    scopedStaffReady: event.staff.length >= 1 && event.staff.every((member) => !member.revokedAt && member.expiresAt > new Date()),
+    checkInFlowCovered: event.checkIns.length >= 1
   };
   const failed = Object.entries(checks).filter(([, passed]) => !passed).map(([name]) => name);
   console.log(JSON.stringify({
@@ -38,7 +45,8 @@ try {
       booths: event.booths.length,
       visitors: event.visitors.length,
       leads: event.leads.length,
-      scans: event.scans.length
+      scans: event.scans.length,
+      checkIns: event.checkIns.length
     },
     checks,
     result: failed.length ? 'failed' : 'passed'

@@ -69,6 +69,28 @@ export function DashboardShell({
   );
 }
 
+export function AdminShell({ children, title, subtitle }: { children: React.ReactNode; title: string; subtitle?: string }) {
+  return (
+    <main className="min-h-screen bg-slate-50">
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div>
+            <Link href="/admin" className="text-xs font-bold uppercase text-[#0a63ff]">Bigdoor operations</Link>
+            <h1 className="mt-1 text-2xl font-semibold text-slate-950">{title}</h1>
+            {subtitle ? <p className="mt-1 text-sm text-slate-500">{subtitle}</p> : null}
+          </div>
+          <nav className="flex flex-wrap gap-2 text-sm font-semibold">
+            <Link className="rounded-full px-4 py-2 hover:bg-slate-100" href="/admin">Overview</Link>
+            <Link className="rounded-full px-4 py-2 hover:bg-slate-100" href="/admin/audit">Audit log</Link>
+            <Link className="rounded-full px-4 py-2 hover:bg-slate-100" href="/organiser/dashboard">Organiser view</Link>
+          </nav>
+        </div>
+      </header>
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">{children}</div>
+    </main>
+  );
+}
+
 export function PublicEventShell({ children, event, compact = false }: { children: React.ReactNode; event: { name: string; venue: string; city: string; organiserLogoUrl?: string | null; eventLogoUrl?: string | null; brandColor?: string | null }; compact?: boolean }) {
   return (
     <main className="min-h-screen">

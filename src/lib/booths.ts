@@ -33,3 +33,19 @@ export async function approveBooth(boothId: string) {
 
   return updated;
 }
+
+export async function rotateBoothAccess(boothId: string) {
+  const booth = await prisma.booth.findUnique({ where: { id: boothId }, include: { event: true } });
+  if (!booth) throw new Error('Booth not found');
+  const magicToken = await issueBoothMagicToken(boothId);
+  await sendEmail({
+    to: booth.email,
+    subject: `Updated booth dashboard link for ${booth.event.name}`,
+    html: basicEmailShell('Your booth dashboard link was rotated', `
+      <p>The previous private dashboard link has been revoked.</p>
+      <p><a href="${absoluteUrl(`/booth/${magicToken}`)}">Open the new booth dashboard link</a></p>
+    `),
+    metadata: { boothId, reason: 'access_rotated' }
+  });
+  return { booth, magicToken };
+}

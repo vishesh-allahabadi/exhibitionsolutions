@@ -49,6 +49,11 @@ export async function currentOrganiser() {
   }
 }
 
+export async function currentAdmin() {
+  const organiser = await currentOrganiser();
+  return organiser?.role === 'ADMIN' ? organiser : null;
+}
+
 export async function clearOrganiserSession() {
   const jar = await cookies();
   jar.delete(ORGANISER_COOKIE);

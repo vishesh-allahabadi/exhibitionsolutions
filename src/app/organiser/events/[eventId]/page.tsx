@@ -20,13 +20,15 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
 
   return (
     <DashboardShell title={event.name} subtitle={`${event.venue}, ${event.city}`}>
-      <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+      <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-8">
         <ButtonLink href={`/organiser/events/${event.id}/forms`} variant="secondary">Forms</ButtonLink>
         <ButtonLink href={`/organiser/events/${event.id}/exhibitors/upload`} variant="secondary">Exhibitor upload</ButtonLink>
         <ButtonLink href={`/organiser/events/${event.id}/visitors/upload`} variant="secondary">Visitor upload</ButtonLink>
         <ButtonLink href={`/organiser/events/${event.id}/qr-center`} variant="secondary">QR center</ButtonLink>
         <ButtonLink href={`/organiser/events/${event.id}/analytics`} variant="secondary">Analytics</ButtonLink>
         <ButtonLink href={`/organiser/events/${event.id}/exports`} variant="secondary">Exports</ButtonLink>
+        <ButtonLink href={`/organiser/events/${event.id}/staff`} variant="secondary">Event staff</ButtonLink>
+        <ButtonLink href={`/organiser/events/${event.id}/duplicates`} variant="secondary">Duplicates</ButtonLink>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <MetricCard label="Registered visitors" value={analytics.visitors} />

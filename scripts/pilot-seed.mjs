@@ -24,14 +24,16 @@ try {
     update: {
       companyName: 'Bigdoor Ai Labs Pilot',
       contactPerson: 'Pilot Operator',
-      passwordHash: await bcrypt.hash(password, 12)
+      passwordHash: await bcrypt.hash(password, 12),
+      role: 'ADMIN'
     },
     create: {
       companyName: 'Bigdoor Ai Labs Pilot',
       contactPerson: 'Pilot Operator',
       email,
       phone: '+91 90000 00000',
-      passwordHash: await bcrypt.hash(password, 12)
+      passwordHash: await bcrypt.hash(password, 12),
+      role: 'ADMIN'
     }
   });
 
@@ -108,6 +110,8 @@ try {
         name,
         phone,
         email: visitorEmail,
+        normalizedPhone: phone.replace(/\D/g, ''),
+        normalizedEmail: visitorEmail.toLowerCase(),
         company,
         designation,
         city,
@@ -119,15 +123,35 @@ try {
     })
   ));
 
-  await prisma.lead.create({
+  await prisma.eventEntitlement.create({
+    data: { eventId: event.id, status: 'WAIVED', provider: 'pilot' }
+  });
+  const staffToken = token('staff');
+  const staff = await prisma.eventStaff.create({
+    data: {
+      eventId: event.id,
+      name: 'Pilot Check-in Desk',
+      role: 'CHECK_IN',
+      accessTokenHash: tokenHash(staffToken),
+      expiresAt: addDays(now, 10)
+    }
+  });
+  await prisma.checkIn.create({
+    data: { eventId: event.id, visitorId: visitors[0].id, staffId: staff.id, source: 'BADGE_SCAN' }
+  });
+
+  const firstLead = await prisma.lead.create({
     data: {
       eventId: event.id,
       boothId: booths[0].id,
       visitorId: visitors[0].id,
       sourceMethod: 'VISITOR_SHARED',
-      visitorNote: 'Please send pilot pricing.'
+      visitorNote: 'Please send pilot pricing.',
+      stage: 'QUALIFIED',
+      nextFollowUpAt: addDays(now, 2)
     }
   });
+  await prisma.leadNote.create({ data: { leadId: firstLead.id, body: 'Pilot follow-up assigned.' } });
   await prisma.lead.create({
     data: {
       eventId: event.id,
@@ -154,6 +178,7 @@ try {
     exhibitorRegistrationPath: `/e/${event.slug}/exhibitor-register`,
     boothPath: `/e/${event.slug}/booth/${booths[0].boothQrToken}`,
     boothDashboardPath: `/booth/${boothCredentials[0].magic}`,
+    staffCheckInPath: `/staff/${staffToken}/check-in`,
     visitorBadgePath: `/v/${visitors[0].badgeToken}`
   }, null, 2));
 } finally {

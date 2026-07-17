@@ -22,7 +22,7 @@ export default async function QrCenterPage({ params }: { params: Promise<{ event
         <Card><CardHeader eyebrow="Entry QR" title="Visitor registration QR" description="Print this at entry desks and pre-event materials." /><QRCodeBox value={registrationUrl} label="Event registration" /></Card>
         <Card><CardHeader eyebrow="Booth QRs" title="Approved booth QR links" description="Each booth QR points to its public booth profile and lead sharing flow." /><DataTable headers={['Booth', 'Company', 'Status', 'QR URL']} rows={event.booths.map((booth) => [booth.boothNumber || 'Pending', booth.companyName, booth.status, <span key="u" className="break-all text-xs">{absoluteUrl(`/e/${event.slug}/booth/${booth.boothQrToken}`)}</span>])} /></Card>
       </div>
-      <div className="mt-6"><Card><CardHeader eyebrow="Visitor badges" title="Generated badge QR count" description="Visitor badge QR codes are available from each visitor badge page. Bulk print pack generation is wired as an export job in the next iteration." /><p className="text-4xl font-black text-slate-950">{event.visitors.length}</p><p className="mt-2 text-sm text-slate-500">visitor badges generated</p></Card></div>
+      <div className="mt-6"><Card><CardHeader eyebrow="Visitor badges" title="Printable badge pack" description="Download an A4 PDF with eight visitor badges per page." /><p className="text-4xl font-black text-slate-950">{event.visitors.length}</p><p className="mt-2 text-sm text-slate-500">visitor badges generated</p><a className="mt-4 inline-flex min-h-11 items-center rounded-full bg-slate-950 px-5 text-sm font-semibold text-white" href={`/api/exports/event/${event.id}/badges`}>Download badge PDF</a></Card></div>
     </DashboardShell>
   );
 }

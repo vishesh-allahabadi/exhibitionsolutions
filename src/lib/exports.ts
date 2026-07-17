@@ -5,7 +5,7 @@ import { workbookBuffer } from './workbooks';
 export async function buildBoothLeadWorkbook(boothId: string) {
   const booth = await prisma.booth.findUnique({
     where: { id: boothId },
-    include: { leads: { include: { visitor: true }, orderBy: { updatedAt: 'desc' } }, event: true }
+    include: { leads: { include: { visitor: true, notes: { orderBy: { createdAt: 'asc' } } }, orderBy: { updatedAt: 'desc' } }, event: true }
   });
   if (!booth) throw new Error('Booth not found');
 
@@ -20,8 +20,11 @@ export async function buildBoothLeadWorkbook(boothId: string) {
     City: lead.visitor.city,
     Interest: lead.visitor.interestCategory,
     Source: lead.sourceMethod,
+    Stage: lead.stage,
+    'Next Follow-up': lead.nextFollowUpAt?.toISOString() || '',
     'Visitor Note': lead.visitorNote || '',
-    'Booth Note': lead.boothOwnerNote || ''
+    'Booth Note': lead.boothOwnerNote || '',
+    'Lead Notes': lead.notes.map((note) => `${note.createdAt.toISOString()}: ${note.body}`).join('\n')
   }));
 
   const workbook = new ExcelJS.Workbook();
@@ -37,8 +40,11 @@ export async function buildBoothLeadWorkbook(boothId: string) {
     City: '',
     Interest: '',
     Source: '',
+    Stage: '',
+    'Next Follow-up': '',
     'Visitor Note': '',
-    'Booth Note': ''
+    'Booth Note': '',
+    'Lead Notes': ''
   }).map((header) => ({ header, key: header, width: 22 }));
   sheet.addRows(rows);
   sheet.getRow(1).font = { bold: true };

@@ -7,7 +7,13 @@ type EmailInput = { to: string; subject: string; html: string; metadata?: Prisma
 
 export async function sendEmail(input: EmailInput) {
   const log = await prisma.emailLog.create({
-    data: { to: input.to, subject: input.subject, metadata: input.metadata || {}, status: env.enableEmails ? 'QUEUED' : 'SKIPPED' }
+    data: {
+      to: input.to,
+      subject: input.subject,
+      bodyHtml: input.html,
+      metadata: input.metadata || {},
+      status: env.enableEmails ? 'QUEUED' : 'SKIPPED'
+    }
   });
 
   if (!env.enableEmails || !env.resendApiKey) {
@@ -24,6 +30,17 @@ export async function sendEmail(input: EmailInput) {
     await prisma.emailLog.update({ where: { id: log.id }, data: { status: 'FAILED', error: error instanceof Error ? error.message : String(error) } });
     return { sent: false, error };
   }
+}
+
+export async function retryEmailLog(logId: string) {
+  const log = await prisma.emailLog.findUnique({ where: { id: logId } });
+  if (!log?.bodyHtml) throw new Error('This legacy email log does not contain a retriable body');
+  return sendEmail({
+    to: log.to,
+    subject: log.subject,
+    html: log.bodyHtml,
+    metadata: { retryOfEmailLogId: log.id }
+  });
 }
 
 export function basicEmailShell(title: string, body: string) {

@@ -19,7 +19,10 @@ export default async function OrganiserDashboardPage() {
 
   return (
     <DashboardShell title="Organiser dashboard" subtitle={`${organiser.companyName} workspace`}>
-      <div className="mb-5 flex justify-end"><ButtonLink href="/organiser/events/new">Create new event</ButtonLink></div>
+      <div className="mb-5 flex flex-wrap justify-end gap-3">
+        {organiser.role === 'ADMIN' ? <ButtonLink href="/admin" variant="secondary">Admin operations</ButtonLink> : null}
+        <ButtonLink href="/organiser/events/new">Create new event</ButtonLink>
+      </div>
       <div className="grid gap-4 sm:grid-cols-4">
         <MetricCard label="Events" value={events.length} />
         <MetricCard label="Visitors" value={events.reduce((sum, event) => sum + event._count.visitors, 0)} />

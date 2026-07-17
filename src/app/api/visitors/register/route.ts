@@ -7,6 +7,7 @@ import { verifyTurnstile } from '@/lib/captcha';
 import { eventAcceptsVisitors } from '@/lib/access';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit';
 import { withRequestLog } from '@/lib/telemetry';
+import { recordDuplicateConflict, visitorIdentityMatch } from '@/lib/identity';
 
 export async function POST(request: Request) {
   return withRequestLog(request, '/api/visitors/register', async () => {
@@ -24,30 +25,51 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Visitor registration is not available for this event' }, { status: 404 });
   }
 
-  const visitor = await prisma.visitor.upsert({
-    where: { eventId_phone: { eventId: parsed.data.eventId, phone: parsed.data.phone } },
-    update: {
+  const identity = await visitorIdentityMatch(event.id, parsed.data.phone, parsed.data.email);
+  if (identity.kind === 'conflict') {
+    await recordDuplicateConflict({
+      eventId: event.id,
+      name: parsed.data.name,
+      phone: parsed.data.phone,
+      email: parsed.data.email,
+      primaryVisitorId: identity.primaryVisitor?.id,
+      conflictingVisitorId: identity.conflictingVisitor?.id,
+      matchFields: identity.matchFields
+    });
+    return NextResponse.json({ error: 'Registration details conflict with an existing visitor. Event support has been notified.' }, { status: 409 });
+  }
+
+  const visitor = identity.kind === 'same'
+    ? await prisma.visitor.update({
+      where: { id: identity.visitor.id },
+      data: {
       name: parsed.data.name,
       email: parsed.data.email.toLowerCase(),
+      normalizedEmail: identity.normalizedEmail,
+      normalizedPhone: identity.normalizedPhone,
       company: parsed.data.company,
       designation: parsed.data.designation,
       city: parsed.data.city,
       interestCategory: parsed.data.interestCategory,
       consentAccepted: true
-    },
-    create: {
+      }
+    })
+    : await prisma.visitor.create({
+      data: {
       eventId: parsed.data.eventId,
       name: parsed.data.name,
       phone: parsed.data.phone,
       email: parsed.data.email.toLowerCase(),
+      normalizedEmail: identity.normalizedEmail,
+      normalizedPhone: identity.normalizedPhone,
       company: parsed.data.company,
       designation: parsed.data.designation,
       city: parsed.data.city,
       interestCategory: parsed.data.interestCategory,
       consentAccepted: true,
       badgeToken: randomToken('badge')
-    }
-  });
+      }
+    });
 
   await createVisitorSession(visitor.id, event.id, event.slug);
   return NextResponse.redirect(new URL(`/v/${visitor.badgeToken}`, request.url), { status: 303 });

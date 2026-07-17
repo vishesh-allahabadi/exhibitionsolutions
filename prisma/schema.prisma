@@ -14,6 +14,44 @@ enum EventStatus {
   ARCHIVED
 }
 
+enum OrganiserRole {
+  ORGANISER
+  ADMIN
+}
+
+enum EventStaffRole {
+  CHECK_IN
+  OPS
+}
+
+enum CheckInSource {
+  BADGE_SCAN
+  SEARCH
+}
+
+enum DuplicateReviewStatus {
+  OPEN
+  MERGED
+  DISMISSED
+}
+
+enum LeadStage {
+  NEW
+  CONTACTED
+  QUALIFIED
+  FOLLOW_UP
+  CLOSED_WON
+  CLOSED_LOST
+}
+
+enum EntitlementStatus {
+  PENDING
+  ACTIVE
+  WAIVED
+  REFUNDED
+  DISPUTED
+}
+
 enum BoothStatus {
   SUBMITTED
   PENDING_APPROVAL
@@ -65,15 +103,18 @@ enum SheetSyncStatus {
 }
 
 model Organiser {
-  id            String   @id @default(cuid())
-  companyName   String
-  contactPerson String
-  email         String   @unique
-  phone         String?
-  passwordHash  String
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  events        Event[]
+  id                  String               @id @default(cuid())
+  companyName         String
+  contactPerson       String
+  email               String               @unique
+  phone               String?
+  passwordHash        String
+  role                OrganiserRole        @default(ORGANISER)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  events              Event[]
+  adminAuditLogs      AdminAuditLog[]      @relation("AdminAuditActor")
+  supportAccessGrants SupportAccessGrant[] @relation("SupportAccessAdmin")
 }
 
 model Event {
@@ -99,12 +140,18 @@ model Event {
   createdAt                DateTime    @default(now())
   updatedAt                DateTime    @updatedAt
 
-  organiser Organiser @relation(fields: [organiserId], references: [id], onDelete: Cascade)
-  booths    Booth[]
-  visitors  Visitor[]
-  scans     Scan[]
-  leads     Lead[]
-  actions   VisitorAction[]
+  organiser           Organiser            @relation(fields: [organiserId], references: [id], onDelete: Cascade)
+  booths              Booth[]
+  visitors            Visitor[]
+  scans               Scan[]
+  leads               Lead[]
+  actions             VisitorAction[]
+  adminAuditLogs      AdminAuditLog[]
+  supportAccessGrants SupportAccessGrant[]
+  staff               EventStaff[]
+  checkIns            CheckIn[]
+  duplicateReviews    DuplicateReview[]
+  entitlement         EventEntitlement?
 
   @@index([organiserId])
 }
@@ -135,7 +182,7 @@ model Booth {
   createdAt                DateTime    @default(now())
   updatedAt                DateTime    @updatedAt
 
-  event   Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  event   Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
   scans   Scan[]
   leads   Lead[]
   actions VisitorAction[]
@@ -151,6 +198,8 @@ model Visitor {
   name             String
   phone            String
   email            String
+  normalizedPhone  String?
+  normalizedEmail  String?
   company          String
   designation      String
   city             String
@@ -159,18 +208,23 @@ model Visitor {
   badgeToken       String        @unique
   source           VisitorSource @default(FORM)
   registeredAt     DateTime      @default(now())
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
 
-  event    Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  sessions VisitorSession[]
-  scans    Scan[]
-  leads    Lead[]
-  actions  VisitorAction[]
+  event                       Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  sessions                    VisitorSession[]
+  scans                       Scan[]
+  leads                       Lead[]
+  actions                     VisitorAction[]
+  checkIns                    CheckIn[]
+  duplicatePrimaryReviews     DuplicateReview[] @relation("DuplicatePrimary")
+  duplicateConflictingReviews DuplicateReview[] @relation("DuplicateConflicting")
 
   @@unique([eventId, phone])
   @@index([eventId])
   @@index([email])
+  @@index([eventId, normalizedPhone])
+  @@index([eventId, normalizedEmail])
 }
 
 model VisitorSession {
@@ -216,13 +270,16 @@ model Lead {
   sourceMethod      LeadSourceMethod
   visitorNote       String?          @db.Text
   boothOwnerNote    String?          @db.Text
+  stage             LeadStage        @default(NEW)
+  nextFollowUpAt    DateTime?
   lastInteractionAt DateTime         @default(now())
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
 
-  event   Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  booth   Booth   @relation(fields: [boothId], references: [id], onDelete: Cascade)
-  visitor Visitor @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+  event   Event      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  booth   Booth      @relation(fields: [boothId], references: [id], onDelete: Cascade)
+  visitor Visitor    @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+  notes   LeadNote[]
 
   @@unique([boothId, visitorId])
   @@index([eventId])
@@ -248,14 +305,131 @@ model VisitorAction {
 }
 
 model EmailLog {
-  id          String      @id @default(cuid())
-  to          String
-  subject     String
-  status      EmailStatus @default(QUEUED)
-  providerId  String?
-  error       String?     @db.Text
-  metadata    Json?
-  createdAt   DateTime    @default(now())
+  id         String      @id @default(cuid())
+  to         String
+  subject    String
+  status     EmailStatus @default(QUEUED)
+  providerId String?
+  error      String?     @db.Text
+  bodyHtml   String?     @db.Text
+  metadata   Json?
+  createdAt  DateTime    @default(now())
+}
+
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  adminId    String
+  eventId    String?
+  action     String
+  reason     String?  @db.Text
+  targetType String?
+  targetId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  admin Organiser @relation("AdminAuditActor", fields: [adminId], references: [id], onDelete: Restrict)
+  event Event?    @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@index([adminId, createdAt])
+  @@index([eventId, createdAt])
+}
+
+model SupportAccessGrant {
+  id        String    @id @default(cuid())
+  adminId   String
+  eventId   String
+  reason    String    @db.Text
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  admin Organiser @relation("SupportAccessAdmin", fields: [adminId], references: [id], onDelete: Cascade)
+  event Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([adminId, eventId, expiresAt])
+}
+
+model EventStaff {
+  id              String         @id @default(cuid())
+  eventId         String
+  name            String
+  role            EventStaffRole
+  accessTokenHash String         @unique
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  createdAt       DateTime       @default(now())
+
+  event    Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  checkIns CheckIn[]
+
+  @@index([eventId])
+}
+
+model CheckIn {
+  id          String        @id @default(cuid())
+  eventId     String
+  visitorId   String
+  staffId     String?
+  source      CheckInSource
+  checkedInAt DateTime      @default(now())
+
+  event   Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  visitor Visitor     @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+  staff   EventStaff? @relation(fields: [staffId], references: [id], onDelete: SetNull)
+
+  @@unique([eventId, visitorId])
+  @@index([staffId, checkedInAt])
+}
+
+model DuplicateReview {
+  id                   String                @id @default(cuid())
+  eventId              String
+  primaryVisitorId     String?
+  conflictingVisitorId String?
+  candidateName        String?
+  candidatePhoneLast4  String?
+  candidateEmailDomain String?
+  matchFields          Json
+  status               DuplicateReviewStatus @default(OPEN)
+  resolution           String?               @db.Text
+  createdAt            DateTime              @default(now())
+  resolvedAt           DateTime?
+
+  event              Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  primaryVisitor     Visitor? @relation("DuplicatePrimary", fields: [primaryVisitorId], references: [id], onDelete: SetNull)
+  conflictingVisitor Visitor? @relation("DuplicateConflicting", fields: [conflictingVisitorId], references: [id], onDelete: SetNull)
+
+  @@index([eventId, status])
+}
+
+model LeadNote {
+  id        String   @id @default(cuid())
+  leadId    String
+  body      String   @db.Text
+  createdAt DateTime @default(now())
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, createdAt])
+}
+
+model EventEntitlement {
+  id                 String            @id @default(cuid())
+  eventId            String            @unique
+  status             EntitlementStatus @default(PENDING)
+  provider           String            @default("stripe")
+  providerCustomerId String?
+  checkoutSessionId  String?           @unique
+  paymentIntentId    String?
+  priceId            String?
+  amount             Int?
+  currency           String?
+  paidAt             DateTime?
+  reviewRequiredAt   DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
 }
 
 model SheetSyncLog {
@@ -268,13 +442,13 @@ model SheetSyncLog {
 }
 
 model ExportJob {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   eventId     String
   boothId     String?
   type        String
-  status      String   @default("pending")
+  status      String    @default("pending")
   fileUrl     String?
-  error       String?  @db.Text
-  createdAt   DateTime @default(now())
+  error       String?   @db.Text
+  createdAt   DateTime  @default(now())
   completedAt DateTime?
 }
