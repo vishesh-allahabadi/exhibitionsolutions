@@ -8,6 +8,7 @@ import { eventAcceptsVisitors } from '@/lib/access';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit';
 import { withRequestLog } from '@/lib/telemetry';
 import { recordDuplicateConflict, visitorIdentityMatch } from '@/lib/identity';
+import { deliverOutboxEvent, outboxCreateData } from '@/lib/outbox';
 
 export async function POST(request: Request) {
   return withRequestLog(request, '/api/visitors/register', async () => {
@@ -39,39 +40,53 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Registration details conflict with an existing visitor. Event support has been notified.' }, { status: 409 });
   }
 
-  const visitor = identity.kind === 'same'
-    ? await prisma.visitor.update({
-      where: { id: identity.visitor.id },
+  let outboxEventId: string | null = null;
+  const visitor = await prisma.$transaction(async (tx) => {
+    if (identity.kind === 'same') {
+      return tx.visitor.update({
+        where: { id: identity.visitor.id },
+        data: {
+          name: parsed.data.name,
+          email: parsed.data.email.toLowerCase(),
+          normalizedEmail: identity.normalizedEmail,
+          normalizedPhone: identity.normalizedPhone,
+          company: parsed.data.company,
+          designation: parsed.data.designation,
+          city: parsed.data.city,
+          interestCategory: parsed.data.interestCategory,
+          consentAccepted: true
+        }
+      });
+    }
+    const created = await tx.visitor.create({
       data: {
-      name: parsed.data.name,
-      email: parsed.data.email.toLowerCase(),
-      normalizedEmail: identity.normalizedEmail,
-      normalizedPhone: identity.normalizedPhone,
-      company: parsed.data.company,
-      designation: parsed.data.designation,
-      city: parsed.data.city,
-      interestCategory: parsed.data.interestCategory,
-      consentAccepted: true
-      }
-    })
-    : await prisma.visitor.create({
-      data: {
-      eventId: parsed.data.eventId,
-      name: parsed.data.name,
-      phone: parsed.data.phone,
-      email: parsed.data.email.toLowerCase(),
-      normalizedEmail: identity.normalizedEmail,
-      normalizedPhone: identity.normalizedPhone,
-      company: parsed.data.company,
-      designation: parsed.data.designation,
-      city: parsed.data.city,
-      interestCategory: parsed.data.interestCategory,
-      consentAccepted: true,
-      badgeToken: randomToken('badge')
+        eventId: parsed.data.eventId,
+        name: parsed.data.name,
+        phone: parsed.data.phone,
+        email: parsed.data.email.toLowerCase(),
+        normalizedEmail: identity.normalizedEmail,
+        normalizedPhone: identity.normalizedPhone,
+        company: parsed.data.company,
+        designation: parsed.data.designation,
+        city: parsed.data.city,
+        interestCategory: parsed.data.interestCategory,
+        consentAccepted: true,
+        badgeToken: randomToken('badge')
       }
     });
+    const outbox = await tx.outboxEvent.create({
+      data: outboxCreateData(event.id, 'visitor.registered', {
+        eventId: event.id,
+        visitorId: created.id,
+        source: created.source
+      })
+    });
+    outboxEventId = outbox.id;
+    return created;
+  });
 
   await createVisitorSession(visitor.id, event.id, event.slug);
+  if (outboxEventId) await deliverOutboxEvent(outboxEventId);
   return NextResponse.redirect(new URL(`/v/${visitor.badgeToken}`, request.url), { status: 303 });
   });
 }

@@ -17,17 +17,23 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
             <Link href="/#features" className="hover:text-slate-950">Features</Link>
             <Link href="/#workflow" className="hover:text-slate-950">Workflow</Link>
             <Link href="/#product" className="hover:text-slate-950">Product</Link>
+            <Link href="/pricing" className="hover:text-slate-950">Pricing</Link>
           </nav>
           <div className="flex items-center gap-2">
             <ButtonLink href="/organiser/login" variant="ghost" className="hidden sm:inline-flex">Login</ButtonLink>
-            <ButtonLink href="/organiser/signup">Create organiser account</ButtonLink>
+            <ButtonLink href="/organiser/signup">Create event workspace</ButtonLink>
           </div>
         </div>
       </header>
       {children}
       <footer className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-10 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <p>Powered by Bigdoor Ai Labs Pte. Ltd</p>
-        <p>Registration, QR badges, booth leads, analytics, and exports for exhibition organisers.</p>
+        <nav className="flex flex-wrap gap-4">
+          <Link href="/pricing">Pricing</Link>
+          <Link href="/demo">Demo</Link>
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/terms">Terms</Link>
+        </nav>
       </footer>
     </main>
   );

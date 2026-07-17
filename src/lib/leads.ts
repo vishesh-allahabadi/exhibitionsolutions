@@ -1,6 +1,7 @@
 import { prisma } from './prisma';
 import { syncLeadToSheet } from './sheets';
 import { basicEmailShell, sendEmail } from './email';
+import { deliverOutboxEvent, outboxCreateData } from './outbox';
 
 export async function createOrUpdateLead(input: {
   eventId: string;
@@ -10,19 +11,35 @@ export async function createOrUpdateLead(input: {
   visitorNote?: string;
   boothOwnerNote?: string;
 }) {
-  const lead = await prisma.lead.upsert({
-    where: { boothId_visitorId: { boothId: input.boothId, visitorId: input.visitorId } },
-    update: {
-      lastInteractionAt: new Date(),
-      visitorNote: input.visitorNote || undefined,
-      boothOwnerNote: input.boothOwnerNote || undefined
-    },
-    create: input
+  const { lead, outboxEventId } = await prisma.$transaction(async (tx) => {
+    const existing = await tx.lead.findUnique({
+      where: { boothId_visitorId: { boothId: input.boothId, visitorId: input.visitorId } }
+    });
+    const saved = await tx.lead.upsert({
+      where: { boothId_visitorId: { boothId: input.boothId, visitorId: input.visitorId } },
+      update: {
+        lastInteractionAt: new Date(),
+        visitorNote: input.visitorNote || undefined,
+        boothOwnerNote: input.boothOwnerNote || undefined
+      },
+      create: input
+    });
+    await tx.visitorAction.create({
+      data: { eventId: input.eventId, boothId: input.boothId, visitorId: input.visitorId, actionType: 'LEAD_SAVED' }
+    });
+    const outbox = await tx.outboxEvent.create({
+      data: outboxCreateData(input.eventId, existing ? 'lead.updated' : 'lead.created', {
+        eventId: input.eventId,
+        leadId: saved.id,
+        boothId: input.boothId,
+        visitorId: input.visitorId,
+        sourceMethod: saved.sourceMethod,
+        stage: saved.stage
+      })
+    });
+    return { lead: saved, outboxEventId: outbox.id };
   });
-
-  await prisma.visitorAction.create({
-    data: { eventId: input.eventId, boothId: input.boothId, visitorId: input.visitorId, actionType: 'LEAD_SAVED' }
-  });
+  await deliverOutboxEvent(outboxEventId);
 
   await syncLeadToSheet(lead.id);
 

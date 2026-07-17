@@ -52,6 +52,13 @@ enum EntitlementStatus {
   DISPUTED
 }
 
+enum WebhookDeliveryStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  ABANDONED
+}
+
 enum BoothStatus {
   SUBMITTED
   PENDING_APPROVAL
@@ -152,6 +159,10 @@ model Event {
   checkIns            CheckIn[]
   duplicateReviews    DuplicateReview[]
   entitlement         EventEntitlement?
+  webhookEndpoints    WebhookEndpoint[]
+  outboxEvents        OutboxEvent[]
+  stripeReceipts      StripeWebhookReceipt[]
+  demoRequests        DemoRequest[]
 
   @@index([organiserId])
 }
@@ -430,6 +441,92 @@ model EventEntitlement {
   updatedAt          DateTime          @updatedAt
 
   event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+}
+
+model StripeWebhookReceipt {
+  id            String   @id @default(cuid())
+  stripeEventId String   @unique
+  eventId       String?
+  type          String
+  payloadHash   String
+  processedAt   DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  event Event? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@index([eventId, processedAt])
+}
+
+model DemoRequest {
+  id        String   @id @default(cuid())
+  eventId   String?
+  name      String
+  company   String
+  email     String
+  phone     String?
+  useCase   String   @db.Text
+  status    String   @default("new")
+  createdAt DateTime @default(now())
+
+  event Event? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+}
+
+model WebhookEndpoint {
+  id               String   @id @default(cuid())
+  eventId          String
+  name             String
+  url              String
+  secretCiphertext String   @db.Text
+  secretLast4      String
+  enabled          Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  event      Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  deliveries WebhookDelivery[]
+
+  @@index([eventId, enabled])
+}
+
+model OutboxEvent {
+  id            String   @id @default(cuid())
+  eventId       String
+  type          String
+  schemaVersion String   @default("2026-07-17")
+  payload       Json
+  availableAt   DateTime @default(now())
+  expiresAt     DateTime
+  completedAt   DateTime?
+  createdAt     DateTime @default(now())
+
+  event      Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  deliveries WebhookDelivery[]
+
+  @@index([availableAt, completedAt])
+  @@index([eventId, createdAt])
+}
+
+model WebhookDelivery {
+  id              String                @id @default(cuid())
+  outboxEventId   String
+  endpointId      String
+  attempt         Int
+  status          WebhookDeliveryStatus @default(PENDING)
+  httpStatus      Int?
+  responseSnippet String?               @db.Text
+  error           String?               @db.Text
+  nextAttemptAt   DateTime?
+  deliveredAt     DateTime?
+  createdAt       DateTime              @default(now())
+
+  outboxEvent OutboxEvent     @relation(fields: [outboxEventId], references: [id], onDelete: Cascade)
+  endpoint    WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@unique([outboxEventId, endpointId, attempt])
+  @@index([status, nextAttemptAt])
+  @@index([endpointId, createdAt])
 }
 
 model SheetSyncLog {

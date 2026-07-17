@@ -7,6 +7,7 @@ import { readImportRows } from '@/lib/workbooks';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit';
 import { withRequestLog } from '@/lib/telemetry';
 import { recordDuplicateConflict, visitorIdentityMatch } from '@/lib/identity';
+import { deliverOutboxEvent, outboxCreateData } from '@/lib/outbox';
 
 function val(row: Record<string, unknown>, keys: string[]) {
   for (const key of keys) {
@@ -42,6 +43,7 @@ export async function POST(request: Request) {
   let imported = 0;
   const errors: string[] = [];
   const preview = { valid: 0, invalid: 0, duplicate: 0, conflicting: 0 };
+  const outboxEventIds: string[] = [];
   const seenPhones = new Map<string, string>();
   const seenEmails = new Map<string, string>();
 
@@ -99,13 +101,25 @@ export async function POST(request: Request) {
     } else {
       preview.valid += 1;
       if (mode === 'preview') continue;
-      await prisma.visitor.create({
-        data: { eventId, name, phone, email: email.toLowerCase(), normalizedEmail: identity.normalizedEmail, normalizedPhone: identity.normalizedPhone, company, designation, city, interestCategory, consentAccepted: true, badgeToken: randomToken('badge'), source: 'UPLOAD' }
+      const outboxEventId = await prisma.$transaction(async (tx) => {
+        const visitor = await tx.visitor.create({
+          data: { eventId, name, phone, email: email.toLowerCase(), normalizedEmail: identity.normalizedEmail, normalizedPhone: identity.normalizedPhone, company, designation, city, interestCategory, consentAccepted: true, badgeToken: randomToken('badge'), source: 'UPLOAD' }
+        });
+        const outbox = await tx.outboxEvent.create({
+          data: outboxCreateData(eventId, 'visitor.registered', {
+            eventId,
+            visitorId: visitor.id,
+            source: visitor.source
+          })
+        });
+        return outbox.id;
       });
+      outboxEventIds.push(outboxEventId);
     }
     imported += 1;
   }
 
+  for (const outboxEventId of outboxEventIds) await deliverOutboxEvent(outboxEventId);
   return NextResponse.json({ mode, imported, preview, errors });
   });
 }

@@ -148,8 +148,8 @@ function PhonePreview() {
           <h3 className="mt-7 text-2xl font-semibold tracking-[-0.055em] text-slate-950">Run registration and booth leads from one workspace</h3>
           <p className="mt-3 text-xs leading-5 text-slate-500">Visitor forms, QR badges, booth pages, scanner access, analytics, and exports.</p>
           <div className="mt-5 space-y-2">
-            <ButtonLink href="/organiser/signup" className="w-full">Create organiser account</ButtonLink>
-            <ButtonLink href="/organiser/login" variant="secondary" className="w-full">Login</ButtonLink>
+            <ButtonLink href="/organiser/signup" className="w-full">Create event workspace</ButtonLink>
+            <ButtonLink href="/demo" variant="secondary" className="w-full">Request a demo</ButtonLink>
           </div>
           <div className="mt-5 rounded-2xl border border-slate-100 bg-slate-50 p-3">
             <p className="text-xs font-semibold text-slate-600">Mobile event screens</p>
@@ -175,8 +175,8 @@ export default function HomePage() {
             Exhibition Solutions helps organisers manage visitor registration, exhibitor onboarding, QR badges, booth lead capture, scanner workflows, organiser analytics, and exports in a connected event workspace.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <ButtonLink href="/organiser/signup">Create organiser account</ButtonLink>
-            <ButtonLink href="/organiser/login" variant="secondary">Login</ButtonLink>
+            <ButtonLink href="/organiser/signup">Create event workspace</ButtonLink>
+            <ButtonLink href="/demo" variant="secondary">Request a demo</ButtonLink>
           </div>
           <div className="mt-6 grid gap-3 text-sm font-medium text-slate-600 sm:grid-cols-3">
             {['All-in-one workspace', 'Built for organisers', 'Privacy-safe reporting'].map((item) => (
@@ -255,11 +255,25 @@ export default function HomePage() {
             <h2 className="text-4xl font-semibold tracking-[-0.055em] text-slate-950 sm:text-5xl">A product experience for laptop and mobile.</h2>
             <p className="mt-4 text-lg leading-8 text-slate-600">Organisers can manage the event from a laptop, while visitors and booth teams use fast phone-friendly QR screens on the event floor.</p>
           </div>
-          <ButtonLink href="/organiser/signup" variant="secondary">Create organiser account</ButtonLink>
+          <ButtonLink href="/organiser/signup" variant="secondary">Create event workspace</ButtonLink>
         </div>
         <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
           <DashboardPreview />
           <PhonePreview />
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+        <div className="grid gap-8 border-y border-slate-200 py-10 lg:grid-cols-[1fr_auto] lg:items-center">
+          <div className="max-w-3xl">
+            <p className="text-sm font-semibold text-[#0a63ff]">One-time per event</p>
+            <h2 className="mt-3 text-4xl font-semibold text-slate-950 sm:text-5xl">Create drafts free. Pay when an event goes live.</h2>
+            <p className="mt-4 text-lg leading-8 text-slate-600">The current package amount and currency are loaded from the configured Stripe Price ID on the pricing and checkout pages.</p>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row lg:flex-col">
+            <ButtonLink href="/pricing">View event pricing</ButtonLink>
+            <ButtonLink href="/demo" variant="secondary">Request a demo</ButtonLink>
+          </div>
         </div>
       </section>
 
@@ -309,8 +323,8 @@ export default function HomePage() {
             <p className="mt-4 text-base leading-7 text-slate-300">Set up your event, publish registration forms, activate QR workflows, and keep reporting organised from the first visitor registration.</p>
           </div>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row lg:mt-0">
-            <ButtonLink href="/organiser/signup">Create organiser account</ButtonLink>
-            <ButtonLink href="/organiser/login" variant="secondary">Login</ButtonLink>
+            <ButtonLink href="/organiser/signup">Create event workspace</ButtonLink>
+            <ButtonLink href="/demo" variant="secondary">Request a demo</ButtonLink>
           </div>
         </div>
       </section>

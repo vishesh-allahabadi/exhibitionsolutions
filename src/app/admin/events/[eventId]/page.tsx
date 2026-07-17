@@ -23,10 +23,19 @@ export default async function AdminEventPage({ params }: { params: Promise<{ eve
     }
   });
   if (!event) notFound();
-  const [grant, failedEmails, failedSheets] = await Promise.all([
+  const [grant, failedEmails, failedSheets, failedWebhooks] = await Promise.all([
     activeSupportGrant(admin.id, event.id),
     prisma.emailLog.findMany({ where: { status: 'FAILED' }, orderBy: { createdAt: 'desc' }, take: 20 }),
-    prisma.sheetSyncLog.findMany({ where: { boothId: { in: event.booths.map((booth) => booth.id) }, status: 'FAILED' }, orderBy: { createdAt: 'desc' }, take: 20 })
+    prisma.sheetSyncLog.findMany({ where: { boothId: { in: event.booths.map((booth) => booth.id) }, status: 'FAILED' }, orderBy: { createdAt: 'desc' }, take: 20 }),
+    prisma.webhookDelivery.findMany({
+      where: {
+        endpoint: { eventId: event.id },
+        status: { in: ['FAILED', 'ABANDONED'] }
+      },
+      include: { endpoint: true, outboxEvent: true },
+      orderBy: { createdAt: 'desc' },
+      take: 20
+    })
   ]);
   const actionUrl = `/api/admin/events/${event.id}/actions`;
 
@@ -38,6 +47,19 @@ export default async function AdminEventPage({ params }: { params: Promise<{ eve
         <MetricCard label="Scans" value={event._count.scans} />
         <MetricCard label="Check-ins" value={event._count.checkIns} />
         <MetricCard label="Billing" value={event.entitlement?.status || 'Pending'} />
+      </div>
+      <div className="mt-6">
+        <Card>
+          <CardHeader eyebrow="Outbound webhooks" title="Failed integration deliveries" description="Organisers can review and test endpoint settings without exposing private booth lead data." />
+          <DataTable headers={['Endpoint', 'Event', 'Status', 'Attempt', 'HTTP', 'Next attempt']} rows={failedWebhooks.map((delivery) => [
+            delivery.endpoint.name,
+            delivery.outboxEvent.type,
+            delivery.status,
+            delivery.attempt,
+            delivery.httpStatus || '-',
+            formatDateTime(delivery.nextAttemptAt)
+          ])} />
+        </Card>
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card>

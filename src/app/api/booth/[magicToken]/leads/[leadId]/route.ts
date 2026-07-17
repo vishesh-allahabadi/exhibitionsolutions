@@ -5,6 +5,7 @@ import { parseLeadStage } from '@/lib/lead-workflow';
 import { prisma } from '@/lib/prisma';
 import { safeString } from '@/lib/strings';
 import { withRequestLog } from '@/lib/telemetry';
+import { deliverOutboxEvent, outboxCreateData } from '@/lib/outbox';
 
 export async function POST(request: Request, context: { params: Promise<{ magicToken: string; leadId: string }> }) {
   return withRequestLog(request, '/api/booth/[magicToken]/leads/[leadId]', async () => {
@@ -22,17 +23,29 @@ export async function POST(request: Request, context: { params: Promise<{ magicT
     const nextFollowUp = safeString(form.get('nextFollowUpAt'));
     if (!stage) return NextResponse.json({ error: 'Invalid lead stage' }, { status: 400 });
     if (note.length > 2000) return NextResponse.json({ error: 'Note is too long' }, { status: 400 });
-    await prisma.$transaction([
-      prisma.lead.update({
+    let outboxEventId = '';
+    await prisma.$transaction(async (tx) => {
+      await tx.lead.update({
         where: { id: lead.id },
         data: {
           stage,
           nextFollowUpAt: nextFollowUp ? new Date(nextFollowUp) : null,
           lastInteractionAt: new Date()
         }
-      }),
-      ...(note ? [prisma.leadNote.create({ data: { leadId: lead.id, body: note } })] : [])
-    ]);
+      });
+      if (note) await tx.leadNote.create({ data: { leadId: lead.id, body: note } });
+      const outbox = await tx.outboxEvent.create({
+        data: outboxCreateData(lead.eventId, 'lead.updated', {
+          eventId: lead.eventId,
+          leadId: lead.id,
+          boothId: lead.boothId,
+          visitorId: lead.visitorId,
+          stage
+        })
+      });
+      outboxEventId = outbox.id;
+    });
+    await deliverOutboxEvent(outboxEventId);
     return NextResponse.redirect(new URL(`/booth/${magicToken}?updated=${lead.id}`, request.url), { status: 303 });
   });
 }

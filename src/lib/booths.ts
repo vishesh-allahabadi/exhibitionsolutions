@@ -4,6 +4,7 @@ import { basicEmailShell, sendEmail } from './email';
 import { absoluteUrl } from './qr';
 import { addDays } from './tokens';
 import { issueBoothMagicToken } from './booth-access';
+import { deliverOutboxEvent, outboxCreateData } from './outbox';
 
 export async function approveBooth(boothId: string) {
   const booth = await prisma.booth.findUnique({ where: { id: boothId }, include: { event: true } });
@@ -12,13 +13,26 @@ export async function approveBooth(boothId: string) {
   await provisionBoothSheet(boothId);
   const magicToken = await issueBoothMagicToken(boothId);
 
-  const updated = await prisma.booth.update({
-    where: { id: boothId },
-    data: {
-      status: 'QR_GENERATED',
-      dashboardAccessExpiresAt: addDays(booth.event.endDate, 30)
-    }
+  let outboxEventId = '';
+  const updated = await prisma.$transaction(async (tx) => {
+    const approved = await tx.booth.update({
+      where: { id: boothId },
+      data: {
+        status: 'QR_GENERATED',
+        dashboardAccessExpiresAt: addDays(booth.event.endDate, 30)
+      }
+    });
+    const outbox = await tx.outboxEvent.create({
+      data: outboxCreateData(booth.eventId, 'exhibitor.approved', {
+        eventId: booth.eventId,
+        boothId: booth.id,
+        boothNumber: booth.boothNumber
+      })
+    });
+    outboxEventId = outbox.id;
+    return approved;
   });
+  await deliverOutboxEvent(outboxEventId);
 
   await sendEmail({
     to: booth.email,

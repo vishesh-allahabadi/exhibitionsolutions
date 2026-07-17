@@ -13,14 +13,14 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
   const organiser = await currentOrganiser();
   if (!organiser) redirect('/organiser/login');
   const { eventId } = await params;
-  const event = await prisma.event.findUnique({ where: { id: eventId } });
+  const event = await prisma.event.findUnique({ where: { id: eventId }, include: { entitlement: true } });
   if (!event || !organiserCanAccessEvent(event, organiser.id)) notFound();
   const analytics = await eventAnalytics(event.id);
   const pendingBooths = await prisma.booth.findMany({ where: { eventId: event.id, status: 'PENDING_APPROVAL' }, orderBy: { createdAt: 'desc' } });
 
   return (
     <DashboardShell title={event.name} subtitle={`${event.venue}, ${event.city}`}>
-      <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-8">
+      <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <ButtonLink href={`/organiser/events/${event.id}/forms`} variant="secondary">Forms</ButtonLink>
         <ButtonLink href={`/organiser/events/${event.id}/exhibitors/upload`} variant="secondary">Exhibitor upload</ButtonLink>
         <ButtonLink href={`/organiser/events/${event.id}/visitors/upload`} variant="secondary">Visitor upload</ButtonLink>
@@ -29,6 +29,9 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
         <ButtonLink href={`/organiser/events/${event.id}/exports`} variant="secondary">Exports</ButtonLink>
         <ButtonLink href={`/organiser/events/${event.id}/staff`} variant="secondary">Event staff</ButtonLink>
         <ButtonLink href={`/organiser/events/${event.id}/duplicates`} variant="secondary">Duplicates</ButtonLink>
+        <ButtonLink href={`/organiser/events/${event.id}/billing`} variant="secondary">Billing</ButtonLink>
+        <ButtonLink href={`/organiser/events/${event.id}/integrations`} variant="secondary">Integrations</ButtonLink>
+        <ButtonLink href={`/organiser/events/${event.id}/summary`} variant="secondary">Post-event summary</ButtonLink>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <MetricCard label="Registered visitors" value={analytics.visitors} />
@@ -58,7 +61,7 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
       </div>
       <div className="mt-6">
         <Card>
-          <CardHeader eyebrow="Event controls" title="Pilot status and registration access" description="Set the event live before the pilot, and close each registration form independently when intake ends." />
+          <CardHeader eyebrow="Event controls" title="Status and registration access" description={`Publishing live follows the configured billing policy. Current entitlement: ${event.entitlement?.status || 'PENDING'}.`} />
           <form action={`/api/events/${event.id}/settings`} method="post" className="grid gap-4 sm:grid-cols-[minmax(180px,260px)_1fr_auto] sm:items-end">
             <label className="block text-sm font-semibold text-slate-800">
               Status
