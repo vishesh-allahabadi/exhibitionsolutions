@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { createOrUpdateLead } from '@/lib/leads';
+import { boothDashboardIsActive } from '@/lib/access';
 
 export async function POST(request: Request, context: { params: Promise<{ magicToken: string }> }) {
   const { magicToken } = await context.params;
@@ -9,7 +10,9 @@ export async function POST(request: Request, context: { params: Promise<{ magicT
   const note = String(body.note || '');
 
   const booth = await prisma.booth.findUnique({ where: { magicAccessToken: magicToken } });
-  if (!booth) return NextResponse.json({ error: 'Invalid booth dashboard link' }, { status: 404 });
+  if (!booth || !boothDashboardIsActive(booth)) {
+    return NextResponse.json({ error: 'Booth dashboard link is invalid or expired' }, { status: 404 });
+  }
   const visitor = await prisma.visitor.findUnique({ where: { badgeToken: visitorToken } });
   if (!visitor || visitor.eventId !== booth.eventId) return NextResponse.json({ error: 'Visitor badge does not belong to this event' }, { status: 400 });
 

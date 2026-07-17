@@ -4,6 +4,14 @@
 
 :root {
   color-scheme: light;
+  --background: #f5f7fb;
+  --background-strong: #ffffff;
+  --foreground: #0b1220;
+  --muted: #627084;
+  --line: #dce3ee;
+  --accent: #0a63ff;
+  --accent-dark: #074fd0;
+  --teal: #16b7a7;
 }
 
 html {
@@ -12,8 +20,12 @@ html {
 
 body {
   margin: 0;
-  background: #f8fafc;
-  color: #0f172a;
+  background:
+    radial-gradient(circle at 12% -10%, rgba(10, 99, 255, 0.13), transparent 32rem),
+    linear-gradient(180deg, #ffffff 0%, var(--background) 42rem);
+  color: var(--foreground);
+  text-rendering: geometricPrecision;
+  -webkit-font-smoothing: antialiased;
 }
 
 * {
@@ -25,4 +37,32 @@ textarea,
 select,
 button {
   font: inherit;
+}
+
+::selection {
+  background: rgba(10, 99, 255, 0.18);
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+.glass-panel {
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 24px 70px rgba(19, 32, 56, 0.10);
+  backdrop-filter: blur(24px);
+}
+
+.hairline {
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.28);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lift {
+    transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+  }
+
+  .lift:hover {
+    transform: translateY(-2px);
+  }
 }

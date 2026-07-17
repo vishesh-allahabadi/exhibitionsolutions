@@ -6,13 +6,14 @@ import { QRCodeBox } from '@/components/QRCodeBox';
 import { currentOrganiser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { absoluteUrl } from '@/lib/qr';
+import { organiserCanAccessEvent } from '@/lib/access';
 
 export default async function QrCenterPage({ params }: { params: Promise<{ eventId: string }> }) {
   const organiser = await currentOrganiser();
   if (!organiser) redirect('/organiser/login');
   const { eventId } = await params;
   const event = await prisma.event.findUnique({ where: { id: eventId }, include: { booths: true, visitors: true } });
-  if (!event || event.organiserId !== organiser.id) notFound();
+  if (!event || !organiserCanAccessEvent(event, organiser.id)) notFound();
   const registrationUrl = absoluteUrl(`/e/${event.slug}/visitor-register`);
 
   return (

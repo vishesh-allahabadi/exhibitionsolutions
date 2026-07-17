@@ -1,6 +1,8 @@
 import { cookies } from 'next/headers';
 import bcrypt from 'bcryptjs';
+import { jwtVerify, SignJWT } from 'jose';
 import { prisma } from './prisma';
+import { env } from './env';
 import { addDays, hashToken, randomToken } from './tokens';
 
 const ORGANISER_COOKIE = 'es_org_session';
@@ -15,9 +17,14 @@ export async function verifyPassword(password: string, hash: string) {
 }
 
 export async function createOrganiserSession(organiserId: string) {
-  const token = randomToken('org');
+  const token = await new SignJWT({ type: 'organiser' })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setSubject(organiserId)
+    .setIssuedAt()
+    .setExpirationTime('14d')
+    .sign(new TextEncoder().encode(env.authSecret));
   const jar = await cookies();
-  jar.set(ORGANISER_COOKIE, `${organiserId}.${token}`, {
+  jar.set(ORGANISER_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
@@ -28,10 +35,18 @@ export async function createOrganiserSession(organiserId: string) {
 
 export async function currentOrganiser() {
   const jar = await cookies();
-  const raw = jar.get(ORGANISER_COOKIE)?.value;
-  const organiserId = raw?.split('.')[0];
-  if (!organiserId) return null;
-  return prisma.organiser.findUnique({ where: { id: organiserId } });
+  const token = jar.get(ORGANISER_COOKIE)?.value;
+  if (!token) return null;
+
+  try {
+    const { payload } = await jwtVerify(token, new TextEncoder().encode(env.authSecret), {
+      algorithms: ['HS256']
+    });
+    if (payload.type !== 'organiser' || !payload.sub) return null;
+    return prisma.organiser.findUnique({ where: { id: payload.sub } });
+  } catch {
+    return null;
+  }
 }
 
 export async function clearOrganiserSession() {
@@ -65,7 +80,11 @@ export async function currentVisitorForEvent(eventSlug: string) {
   const token = jar.get(`${VISITOR_COOKIE_PREFIX}${eventSlug}`)?.value;
   if (!token) return null;
   const session = await prisma.visitorSession.findFirst({
-    where: { sessionTokenHash: hashToken(token), expiresAt: { gt: new Date() } },
+    where: {
+      sessionTokenHash: hashToken(token),
+      expiresAt: { gt: new Date() },
+      visitor: { event: { slug: eventSlug } }
+    },
     include: { visitor: true }
   });
   return session?.visitor ?? null;

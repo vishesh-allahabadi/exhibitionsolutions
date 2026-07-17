@@ -37,7 +37,7 @@ export default async function OrganiserDashboardPage() {
             <ButtonLink key="open" href={`/organiser/events/${event.id}`} variant="secondary">Open</ButtonLink>
           ])} />
         ) : (
-          <Card><p className="text-slate-600">No events yet. Create the first event and the system will generate visitor and exhibitor forms automatically. Magical, except it is just code doing paperwork.</p></Card>
+          <Card><p className="text-slate-600">No events yet. Create the first event and the system will generate visitor and exhibitor forms automatically.</p></Card>
         )}
       </div>
     </DashboardShell>

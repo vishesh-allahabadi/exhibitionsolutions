@@ -5,13 +5,14 @@ import { DataTable } from '@/components/DataTable';
 import { currentOrganiser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { eventAnalytics, engagementScore } from '@/lib/analytics';
+import { organiserCanAccessEvent } from '@/lib/access';
 
 export default async function AnalyticsPage({ params }: { params: Promise<{ eventId: string }> }) {
   const organiser = await currentOrganiser();
   if (!organiser) redirect('/organiser/login');
   const { eventId } = await params;
   const event = await prisma.event.findUnique({ where: { id: eventId } });
-  if (!event || event.organiserId !== organiser.id) notFound();
+  if (!event || !organiserCanAccessEvent(event, organiser.id)) notFound();
   const data = await eventAnalytics(event.id);
   const badgeScans = await prisma.scan.count({ where: { eventId: event.id, scanType: 'BADGE_QR' } });
   const boothScans = await prisma.scan.count({ where: { eventId: event.id, scanType: 'BOOTH_QR' } });

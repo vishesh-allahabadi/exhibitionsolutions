@@ -1,8 +1,9 @@
 import { Resend } from 'resend';
+import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { env } from './env';
 
-type EmailInput = { to: string; subject: string; html: string; metadata?: Record<string, unknown> };
+type EmailInput = { to: string; subject: string; html: string; metadata?: Prisma.InputJsonValue };
 
 export async function sendEmail(input: EmailInput) {
   const log = await prisma.emailLog.create({

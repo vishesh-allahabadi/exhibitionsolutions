@@ -5,6 +5,7 @@ import { QRCodeBox } from '@/components/QRCodeBox';
 import { currentOrganiser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { absoluteUrl } from '@/lib/qr';
+import { organiserCanAccessEvent } from '@/lib/access';
 
 function EmbedBlock({ title, src }: { title: string; src: string }) {
   const code = `<iframe src="${src}" width="100%" height="720" frameborder="0"></iframe>`;
@@ -16,7 +17,7 @@ export default async function EventFormsPage({ params }: { params: Promise<{ eve
   if (!organiser) redirect('/organiser/login');
   const { eventId } = await params;
   const event = await prisma.event.findUnique({ where: { id: eventId } });
-  if (!event || event.organiserId !== organiser.id) notFound();
+  if (!event || !organiserCanAccessEvent(event, organiser.id)) notFound();
   const visitorUrl = absoluteUrl(`/e/${event.slug}/visitor-register`);
   const exhibitorUrl = absoluteUrl(`/e/${event.slug}/exhibitor-register`);
 
