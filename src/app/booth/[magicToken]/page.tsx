@@ -8,10 +8,12 @@ import { prisma } from '@/lib/prisma';
 import { absoluteUrl } from '@/lib/qr';
 import { formatDateTime } from '@/lib/strings';
 import { boothDashboardIsActive } from '@/lib/access';
+import { boothIdForMagicToken } from '@/lib/booth-access';
 
 export default async function BoothDashboardPage({ params }: { params: Promise<{ magicToken: string }> }) {
   const { magicToken } = await params;
-  const booth = await prisma.booth.findUnique({ where: { magicAccessToken: magicToken }, include: { event: true, leads: { include: { visitor: true }, orderBy: { updatedAt: 'desc' } }, _count: { select: { scans: true, leads: true } } } });
+  const boothId = await boothIdForMagicToken(magicToken);
+  const booth = boothId ? await prisma.booth.findUnique({ where: { id: boothId }, include: { event: true, leads: { include: { visitor: true }, orderBy: { updatedAt: 'desc' } }, _count: { select: { scans: true, leads: true } } } }) : null;
   if (!booth || !boothDashboardIsActive(booth)) notFound();
   const boothUrl = absoluteUrl(`/e/${booth.event.slug}/booth/${booth.boothQrToken}`);
 

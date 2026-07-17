@@ -8,15 +8,22 @@
     "start": "next start",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
+    "db:backfill-booth-tokens": "node scripts/backfill-booth-token-hashes.mjs",
     "db:studio": "prisma studio",
     "pilot:seed": "node scripts/pilot-seed.mjs",
     "pilot:verify": "node scripts/pilot-verify.mjs"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
+    "@upstash/ratelimit": "^2.0.8",
+    "@upstash/redis": "^1.38.0",
+    "@vercel/analytics": "^2.0.1",
+    "@vercel/speed-insights": "^2.0.0",
     "@zxing/browser": "^0.1.5",
     "bcryptjs": "^2.4.3",
     "clsx": "^2.1.1",
@@ -41,10 +48,11 @@
     "postcss": "^8.5.10",
     "prisma": "^5.22.0",
     "tailwindcss": "^3.4.17",
-    "typescript": "^5.7.3"
+    "typescript": "^5.7.3",
+    "vitest": "^4.1.10"
   },
   "overrides": {
-    "postcss": "$postcss",
+    "postcss": "^8.5.10",
     "uuid": "^11.1.1"
   }
 }

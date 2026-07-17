@@ -125,7 +125,8 @@ model Booth {
   logoUrl                  String?
   profileDescription       String?     @db.Text
   boothQrToken             String      @unique
-  magicAccessToken         String      @unique
+  magicAccessToken         String?     @unique
+  magicAccessTokenHash     String?     @unique
   sheetUrl                 String?
   sheetId                  String?
   paymentStatus            String      @default("not_required")

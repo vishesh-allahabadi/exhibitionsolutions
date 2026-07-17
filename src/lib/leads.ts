@@ -1,7 +1,6 @@
 import { prisma } from './prisma';
 import { syncLeadToSheet } from './sheets';
 import { basicEmailShell, sendEmail } from './email';
-import { absoluteUrl } from './qr';
 
 export async function createOrUpdateLead(input: {
   eventId: string;
@@ -41,7 +40,7 @@ export async function createOrUpdateLead(input: {
         <p>Phone: ${hydrated.visitor.phone}<br/>Email: ${hydrated.visitor.email}<br/>Designation: ${hydrated.visitor.designation}<br/>Interest: ${hydrated.visitor.interestCategory}</p>
         ${input.visitorNote ? `<p><strong>Visitor note:</strong> ${input.visitorNote}</p>` : ''}
         ${input.boothOwnerNote ? `<p><strong>Booth note:</strong> ${input.boothOwnerNote}</p>` : ''}
-        <p><a href="${absoluteUrl(`/booth/${hydrated.booth.magicAccessToken}`)}">Open booth dashboard</a></p>
+        <p>Use the private dashboard link issued when your booth was approved to manage this lead.</p>
       `),
       metadata: { leadId: lead.id, boothId: input.boothId }
     });

@@ -2,11 +2,13 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { safeString } from '@/lib/strings';
 import { boothDashboardIsActive } from '@/lib/access';
+import { boothIdForMagicToken } from '@/lib/booth-access';
 
 export async function POST(request: Request, context: { params: Promise<{ magicToken: string }> }) {
   const { magicToken } = await context.params;
   const form = await request.formData();
-  const booth = await prisma.booth.findUnique({ where: { magicAccessToken: magicToken } });
+  const boothId = await boothIdForMagicToken(magicToken);
+  const booth = boothId ? await prisma.booth.findUnique({ where: { id: boothId } }) : null;
   if (!booth || !boothDashboardIsActive(booth)) {
     return NextResponse.json({ error: 'Booth dashboard link is invalid or expired' }, { status: 404 });
   }

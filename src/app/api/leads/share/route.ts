@@ -4,8 +4,13 @@ import { prisma } from '@/lib/prisma';
 import { createOrUpdateLead } from '@/lib/leads';
 import { safeString } from '@/lib/strings';
 import { boothIsPublic } from '@/lib/access';
+import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit';
+import { withRequestLog } from '@/lib/telemetry';
 
 export async function POST(request: Request) {
+  return withRequestLog(request, '/api/leads/share', async () => {
+  const limit = await checkRateLimit(request, 'lead');
+  if (!limit.success) return rateLimitResponse(limit.reset);
   const form = await request.formData();
   const eventSlug = safeString(form.get('eventSlug'));
   const boothId = safeString(form.get('boothId'));
@@ -23,4 +28,5 @@ export async function POST(request: Request) {
   await prisma.visitorAction.create({ data: { eventId: booth.eventId, boothId: booth.id, visitorId: visitor.id, actionType: 'SHARE_DETAILS_CLICKED' } });
 
   return NextResponse.redirect(new URL(`/e/${eventSlug}/booth/${booth.boothQrToken}?shared=1`, request.url), { status: 303 });
+  });
 }

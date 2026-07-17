@@ -14,6 +14,7 @@ if (process.env.NODE_ENV === 'production' && !process.env.PILOT_ORGANISER_PASSWO
 if (password.length < 12) throw new Error('PILOT_ORGANISER_PASSWORD must be at least 12 characters');
 
 const token = (prefix) => `${prefix}_${crypto.randomBytes(18).toString('base64url')}`;
+const tokenHash = (value) => crypto.createHash('sha256').update(value).digest('hex');
 const addDays = (date, days) => new Date(date.getTime() + days * 86400000);
 
 try {
@@ -57,6 +58,10 @@ try {
     }
   });
 
+  const boothCredentials = [
+    { qr: token('booth'), magic: token('magic') },
+    { qr: token('booth'), magic: token('magic') }
+  ];
   const booths = await Promise.all([
     prisma.booth.create({
       data: {
@@ -68,8 +73,8 @@ try {
         phone: '+91 91111 11111',
         category: 'Event Technology',
         profileDescription: 'Controlled pilot booth for visitor-led detail sharing.',
-        boothQrToken: token('booth'),
-        magicAccessToken: token('magic'),
+        boothQrToken: boothCredentials[0].qr,
+        magicAccessTokenHash: tokenHash(boothCredentials[0].magic),
         status: 'QR_GENERATED',
         dashboardAccessExpiresAt: addDays(now, 38)
       }
@@ -84,8 +89,8 @@ try {
         phone: '+91 92222 22222',
         category: 'Exhibition Services',
         profileDescription: 'Controlled pilot booth for badge-scanner lead capture.',
-        boothQrToken: token('booth'),
-        magicAccessToken: token('magic'),
+        boothQrToken: boothCredentials[1].qr,
+        magicAccessTokenHash: tokenHash(boothCredentials[1].magic),
         status: 'QR_GENERATED',
         dashboardAccessExpiresAt: addDays(now, 38)
       }
@@ -148,7 +153,7 @@ try {
     visitorRegistrationPath: `/e/${event.slug}/visitor-register`,
     exhibitorRegistrationPath: `/e/${event.slug}/exhibitor-register`,
     boothPath: `/e/${event.slug}/booth/${booths[0].boothQrToken}`,
-    boothDashboardPath: `/booth/${booths[0].magicAccessToken}`,
+    boothDashboardPath: `/booth/${boothCredentials[0].magic}`,
     visitorBadgePath: `/v/${visitors[0].badgeToken}`
   }, null, 2));
 } finally {

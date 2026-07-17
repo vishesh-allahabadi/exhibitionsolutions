@@ -20,6 +20,10 @@ export async function GET() {
       database,
       email: env.enableEmails ? 'enabled' : 'disabled',
       googleSheets: env.enableGoogleSheets ? 'enabled' : 'disabled',
+      rateLimiting: env.upstashRedisRestUrl && env.upstashRedisRestToken ? 'configured' : 'disabled-in-development',
+      billing: env.enableBilling ? env.billingEnforcementMode : 'disabled',
+      outboundWebhooks: env.enableOutboundWebhooks ? 'enabled' : 'disabled',
+      postEventJobs: env.enablePostEventJobs ? 'enabled' : 'disabled',
       captcha: env.turnstileSecret ? 'configured' : 'disabled-in-development',
       issues
     },

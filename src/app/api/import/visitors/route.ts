@@ -4,6 +4,8 @@ import { prisma } from '@/lib/prisma';
 import { randomToken } from '@/lib/tokens';
 import { organiserCanAccessEvent } from '@/lib/access';
 import { readImportRows } from '@/lib/workbooks';
+import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit';
+import { withRequestLog } from '@/lib/telemetry';
 
 function val(row: Record<string, unknown>, keys: string[]) {
   for (const key of keys) {
@@ -14,6 +16,9 @@ function val(row: Record<string, unknown>, keys: string[]) {
 }
 
 export async function POST(request: Request) {
+  return withRequestLog(request, '/api/import/visitors', async () => {
+  const limit = await checkRateLimit(request, 'import');
+  if (!limit.success) return rateLimitResponse(limit.reset);
   const organiser = await currentOrganiser();
   if (!organiser) return NextResponse.redirect(new URL('/organiser/login', request.url), { status: 303 });
   const form = await request.formData();
@@ -57,4 +62,5 @@ export async function POST(request: Request) {
   }
 
   return NextResponse.json({ imported, errors });
+  });
 }

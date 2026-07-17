@@ -23,6 +23,8 @@ try {
     boothsApproved: event.booths.length >= 2 && event.booths.every((booth) =>
       ['APPROVED', 'QR_GENERATED', 'SENT'].includes(booth.status)
       && Boolean(booth.dashboardAccessExpiresAt && booth.dashboardAccessExpiresAt > new Date())
+      && Boolean(booth.magicAccessTokenHash)
+      && !booth.magicAccessToken
     ),
     visitorVolumeReady: event.visitors.length >= 3,
     bothLeadMethodsCovered: new Set(event.leads.map((lead) => lead.sourceMethod)).size === 2,
